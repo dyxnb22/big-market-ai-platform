@@ -9,6 +9,14 @@ public interface IAuthService {
 
     boolean checkToken(String token);
 
+    /** Null means authentication failed; implementations must consult current account policy. */
+    default AuthSession authenticatedSession(String token) { return null; }
+
+    default boolean hasRole(String token, String role) {
+        AuthSession session = authenticatedSession(token);
+        return session != null && session.active() && session.hasRole(role);
+    }
+
     String openid(String token);
 
     /**

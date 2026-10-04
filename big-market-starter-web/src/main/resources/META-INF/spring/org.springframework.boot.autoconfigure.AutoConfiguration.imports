@@ -3,3 +3,4 @@ com.dyx.market.starter.web.config.ThreadPoolShutdownAutoConfiguration
 com.dyx.market.starter.web.config.CorsAutoConfiguration
 com.dyx.market.starter.web.config.ResponseHttpStatusAutoConfiguration
 com.dyx.market.starter.web.redis.RedissonClientAutoConfiguration
+com.dyx.market.starter.web.config.HttpSecurityAutoConfiguration

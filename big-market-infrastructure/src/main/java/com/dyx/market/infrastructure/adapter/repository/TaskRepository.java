@@ -41,7 +41,7 @@ public class TaskRepository implements ITaskRepository {
 
     @Override
     public void sendMessage(TaskEntity taskEntity) {
-        eventPublisher.publish(taskEntity.getTopic(), taskEntity.getMessage());
+        eventPublisher.publish(taskEntity.getTopic(), taskEntity.getMessage(), taskEntity.getMessageId());
     }
 
     @Override

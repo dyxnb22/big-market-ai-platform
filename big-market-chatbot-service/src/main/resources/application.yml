@@ -6,14 +6,34 @@ server:
   port: ${SERVER_PORT:8084}
 
 app:
+  security:
+    http:
+      enabled: ${HTTP_SECURITY_ENABLED:true}
   config:
     api-version: ${API_VERSION:v1}
     cross-origin: ${CROSS_ORIGIN:'*'}
+  auth:
+    session-check-enabled: ${AUTH_SESSION_CHECK_ENABLED:true}
+    service-url: ${AUTH_SERVICE_URL:http://127.0.0.1:8081}
+    internal-service-token: ${APP_INTERNAL_RPC_TOKEN:big-market-internal-dev}
+  internal-rpc:
+    token: ${APP_INTERNAL_RPC_TOKEN:big-market-internal-dev}
   jwt:
     secret: ${JWT_SECRET:${APP_JWT_SECRET:change-me-in-docker-dev-only}}
 
 chatbot:
+  tools:
+    enabled: ${AI_TOOLS_ENABLED:false}
+  controlled-provider:
+    enabled: ${AI_CONTROLLED_PROVIDER_ENABLED:false}
+  invocations:
+    storage-enabled: ${AI_INVOCATIONS_STORAGE_ENABLED:false}
+    enabled: ${AI_INVOCATIONS_ENABLED:false}
+  catalog:
+    jdbc-url: jdbc:mysql://${MYSQL_HOST:127.0.0.1}:${MYSQL_PORT:3306}/big_market?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
   gateway-url: ${CHATBOT_GATEWAY_URL:http://127.0.0.1:8080}
+  billing:
+    enabled: ${CHATBOT_BILLING_ENABLED:true}
   remote:
     allowed-hosts: ${CHATBOT_REMOTE_ALLOWED_HOSTS:api.deepseek.com}
 
@@ -85,3 +105,24 @@ logging:
     com.dyx.market: info
     com.alibaba.nacos: warn
   config: classpath:logback-spring.xml
+
+platform:
+  resources:
+    master-key: ${PLATFORM_RESOURCE_MASTER_KEY:}
+
+dubbo:
+  application:
+    name: big-market-chatbot
+    version: 1.0
+  protocol:
+    name: dubbo
+    port: -1
+  registry:
+    address: ${REGISTRY_ADDRESS:nacos://127.0.0.1:8848}
+    username: ${NACOS_USERNAME:nacos}
+    password: ${NACOS_PASSWORD:nacos}
+  scan:
+    base-packages: com.dyx.market.chatbot.invocation
+  metadata-report:
+    report-metadata: ${DUBBO_REPORT_METADATA:false}
+    report-definition: ${DUBBO_REPORT_DEFINITION:false}

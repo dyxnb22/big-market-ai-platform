@@ -20,7 +20,7 @@ public class ResponseHttpStatusAdvice implements ResponseBodyAdvice<Object> {
 
     @Override
     public boolean supports(MethodParameter returnType, Class<? extends HttpMessageConverter<?>> converterType) {
-        return true;
+        return !org.springframework.http.ResponseEntity.class.isAssignableFrom(returnType.getParameterType());
     }
 
     @Override

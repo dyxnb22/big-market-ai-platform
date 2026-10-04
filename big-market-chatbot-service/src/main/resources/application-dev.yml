@@ -1,4 +1,8 @@
 # 本地开发配置。
+token-revocation:
+  redis:
+    enabled: true
+
 chatbot:
   gateway-url: ${CHATBOT_GATEWAY_URL:http://127.0.0.1:8080}
 

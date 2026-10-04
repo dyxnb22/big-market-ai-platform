@@ -22,7 +22,12 @@ int tbIdx = (hash / 2) % 4;        // 0~3 → _000 ~ _003
 
 ---
 
-## 一、big_market（配置库）
+## 一、big_market（平台配置与 Auth 表）
+
+### 1.0 auth_user（Auth 登录凭证）
+
+- Owner：`auth-service`。该表保存 `user_id`、Argon2id `password_hash`、账号状态与时间戳；Market/Admin 不读取密码哈希。
+- 本地/验收种子由 Auth 启动时哈希后写入；登录校验读取数据库。演示账号不是注册用户体系。
 
 ### 1.1 raffle_activity（活动表）
 
@@ -296,16 +301,24 @@ task
 ├── topic       varchar  MQ topic（send_award / send_rebate / credit_adjust_success）
 ├── message_id  varchar  消息 ID（唯一索引）
 ├── message     varchar  消息体 JSON
-└── state       varchar  create / completed / fail
+├── state       varchar  create / completed / fail / manual_pending
+├── retry_count tinyint  已失败次数
+├── next_retry_time datetime  下次允许重试时间
+└── last_error  varchar  截断后的最近错误
 ```
 
 **状态机：**
 ```
-[create] ──发送 MQ 成功──→ [completed]
-    └──多次重试仍失败──→ [fail]（进 DLQ）
+[create] ──发送成功──→ [completed]
+    └──发送失败──→ [fail] ──到点重试──┐
+                         ├──成功──→ [completed]
+                         └──达到上限──→ [manual_pending]
 ```
 
-`SendMessageTaskJob`（message-job）扫描 state=`create` 的 task，补偿重发。更新成功后库中一般为 `completed`（mapper 硬编码；领域枚举名可能写作 `complete`——查库以列值为准）。
+`SendMessageTaskJob`（message-job）扫描 `fail`，以及超过 6 秒仍为 `create` 且已到
+`next_retry_time` 的 task。退避间隔有上限，失败 8 次后转 `manual_pending`，等待人工检查；
+它与 RabbitMQ DLQ 是两个不同层次的失败记录。发送成功后库值为 `completed`
+（领域枚举名可能写作 `complete`——查库以列值为准）。
 
 ---
 
@@ -417,7 +430,7 @@ strategy_award.rule_models ──tree_id──→ rule_tree
 | `raffle_activity_stage` | `state` | create / active / expire | 展台上架状态 |
 | `user_raffle_order` | `order_state` | create / used / cancel | 抽奖单使用状态 |
 | `user_award_record` | `award_state` | create / completed | 发奖完成态（库值；勿等同账户入账） |
-| `task` | `state` | create / completed / fail | MQ Outbox 状态 |
+| `task` | `state` | create / completed / fail / manual_pending | MQ Outbox 与有界重试状态 |
 | `credit_award_task` | `state` | pending / dispatched / failed | 积分二级 Outbox |
 | `user_credit_account` | `account_status` | open / close | 积分账户冻结 |
 | `user_credit_order` | `trade_type` | forward / reverse | 积分增加/扣减 |

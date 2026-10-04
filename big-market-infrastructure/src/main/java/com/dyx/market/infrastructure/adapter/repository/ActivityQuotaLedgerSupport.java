@@ -46,7 +46,8 @@ public class ActivityQuotaLedgerSupport {
     /**
      * 在同一事务内写入扣减账本，并同步扣减总额度、月额度和日额度。
      *
-     * <p>账本唯一键先于额度更新落库：重复请求直接视为已扣减，避免重试再次消费额度；
+     * <p>账本唯一键先于额度更新落库：重复请求只承认原 applied 凭据；
+     * 已 rolled_back 的原号不可重新扣减或继续参与，避免迟到请求越过取消门闩；
      * 任一层级额度不足时事务回滚，不能留下部分扣减。</p>
      */
     public boolean decrementQuotaWithLedger(String userId, Long activityId, String outBusinessNo) {
@@ -67,7 +68,10 @@ public class ActivityQuotaLedgerSupport {
                 } catch (DuplicateKeyException e) {
                     log.info("[decrementQuotaWithLedger] duplicate userId:{} activityId:{} outBusinessNo:{}",
                             userId, activityId, outBusinessNo);
-                    return true;
+                    RaffleQuotaDecrementLedger original = raffleQuotaDecrementLedgerDao.queryByKeyForShare(
+                            RaffleQuotaDecrementLedger.builder().userId(userId).activityId(activityId)
+                                    .outBusinessNo(outBusinessNo).build());
+                    return original != null && "applied".equals(original.getStatus());
                 }
 
                 int totalUpdated = raffleActivityAccountDao.updateActivityAccountSubtractionQuota(
@@ -153,16 +157,23 @@ public class ActivityQuotaLedgerSupport {
     /**
      * 按原扣减账本执行一次 Saga 补偿，恢复总/月/日额度。
      *
-     * <p>账本状态更新本身是幂等门闩；找不到账本或账本已经回滚时不重复加额度。</p>
+     * <p>先以原唯一键建立 rolled_back 墓碑或锁定原账本；取消先到也能封闭迟到扣减。
+     * 仅原 applied 凭据的 CAS 成功时恢复原桶，重复取消或墓碑不加额度。</p>
      */
     public boolean rollbackQuotaWithLedger(String userId, Long activityId, String outBusinessNo) {
         try {
             dbRouter.doRouter(userId);
             Boolean result = transactionTemplate.execute(status -> {
-                RaffleQuotaDecrementLedger ledger = raffleQuotaDecrementLedgerDao.queryByKey(
-                        RaffleQuotaDecrementLedger.builder()
-                                .userId(userId).activityId(activityId).outBusinessNo(outBusinessNo).build());
-                if (ledger == null || "rolled_back".equals(ledger.getStatus())) {
+                RaffleQuotaDecrementLedger key = RaffleQuotaDecrementLedger.builder()
+                        .userId(userId).activityId(activityId).outBusinessNo(outBusinessNo)
+                        .month(RaffleActivityAccountMonth.currentMonth())
+                        .day(RaffleActivityAccountDay.currentDay()).build();
+                // Exclusive no-op upsert preserves an existing debit and its original buckets.
+                // A missing debit becomes a terminal cancellation receipt before success returns.
+                raffleQuotaDecrementLedgerDao.insertRollbackTombstone(key);
+                RaffleQuotaDecrementLedger ledger = raffleQuotaDecrementLedgerDao.queryByKey(key);
+                if (ledger == null) throw new IllegalStateException("Quota cancellation receipt missing");
+                if ("rolled_back".equals(ledger.getStatus())) {
                     return true;
                 }
                 int updated = raffleQuotaDecrementLedgerDao.updateStatusToRolledBack(

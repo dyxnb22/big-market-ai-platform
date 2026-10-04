@@ -1,141 +1,113 @@
-# 12 抽奖策略算法详解
+# 12 抽奖策略算法
 
-## 整体两阶段设计
+抽奖分两步：责任链选出候选奖品，规则树判断候选奖品能否发放。
 
-抽奖执行分为两个阶段，入口在 `AbstractRaffleStrategy.performRaffle()`：
-
-```
-阶段一：责任链 → 决定"抽哪个奖品 ID"
-阶段二：规则树 → 对抽出的奖品 ID 做"能不能给"的过滤
-```
-
-```java
-// AbstractRaffleStrategy.performRaffle()
-// 阶段一：责任链
-DefaultChainFactory.StrategyAwardVO chainResult = raffleLogicChain(userId, strategyId);
-
-// 如果责任链被黑名单或权重接管，直接返回（跳过规则树）
-if (!RULE_DEFAULT.equals(chainResult.getLogicModel())) {
-    return buildRaffleAwardEntity(strategyId, chainResult.getAwardId(), ...);
-}
-
-// 阶段二：规则树（仅在责任链走到默认节点时才进入）
-DefaultTreeFactory.StrategyAwardVO treeResult =
-    raffleLogicTree(userId, strategyId, chainResult.getAwardId(), endDateTime);
-return buildRaffleAwardEntity(strategyId, treeResult.getAwardId(), ...);
+```text
+用户 + 策略
+  → 责任链：黑名单 / 权重 / 默认概率表
+  → 候选 awardId
+  → 规则树：次数锁 / 库存 / 幸运奖兜底
+  → 最终奖品
 ```
 
----
+入口是 `AbstractRaffleStrategy.performRaffle()`。当前代码会把责任链产出的所有候选奖交给 `raffleLogicTree`；奖品没有配置规则树时才直接返回。
 
-## 阶段一：责任链（抽奖前规则）
+## 1. 活动装配
 
-### 装配时机
+`StrategyArmoryDispatch` 在 armory 阶段读取 `strategy_award`：
 
-在调用 `armory` 接口时，`StrategyArmoryDispatch` 从 `strategy_award` 表读取奖品及概率，
-生成一个长度为 10000 的随机概率表存入 Redis（Key: `strategy_award_count_{strategyId}`）。
-每个位置存储一个奖品 ID，按概率填充。
+1. 将各奖品剩余库存写入 Redis。
+2. 根据最小概率计算整数 `rateRange`。
+3. 装配默认概率表。
+4. 若配置 `rule_weight`，为每个权重奖品子集再装一张表。
 
-### 责任链节点（从左到右依次执行）
+装配把概率计算移出抽奖热点路径。抽奖时只生成随机数并读取已经装好的数据。
 
-```
-rule_blacklist → rule_weight → rule_default（必须存在）
-```
+## 2. O(1) 与 O(log n)
 
-**节点 1：BlackListLogicChain（黑名单）**
+`StrategyArmoryDispatch` 以 10000 为阈值选择算法：
 
-- 查询 Redis 中的黑名单用户列表
-- 命中黑名单 → 直接返回配置的"兜底奖品"（通常是积分），不再往下
-- 未命中 → 调用 `next().logic()` 传给下一节点
+| 条件 | 算法 | 实现 |
+| --- | --- | --- |
+| `rateRange <= 10000` | `O1Algorithm` | 按概率重复填入奖品 ID、打乱、存成 `index → awardId` |
+| `rateRange > 10000` | `OLogNAlgorithm` | 保存区间结构，避免超大展开表 |
 
-**节点 2：RuleWeightLogicChain（积分权重）**
+例如 `rateRange=10000`：
 
-- 权重规则格式：`4000:102,103,104,105 5000:102,103,104,105,106,107`
-  含义：累计消耗 4000 积分的用户，只在 102/103/104/105 号奖品中抽
-- 查询用户累计消耗积分（`queryActivityAccountTotalUseCount`）
-- 默认使用 `AnalyticalEqual`：精确匹配积分值（必须等于 4000 才触发 4000 权重）
-- 命中对应积分段 → 在该子集概率表中抽取，返回奖品 ID
-- 未命中 → 放行给下一节点
+| 奖品 | 概率 | 表中格数 |
+| --- | ---: | ---: |
+| 101 | 1% | 100 |
+| 102 | 5% | 500 |
+| 103 | 94% | 9400 |
 
-**节点 3：DefaultLogicChain（默认随机抽奖）**
+`O1Algorithm.dispatchAlgorithm` 在 `[0, rateRange)` 生成随机下标，然后从 Redis Hash 取出奖品 ID。它用内存换取 O(1) 查询；范围过大时切到 O(log n) 控制内存。
 
-- 从 Redis 中 10000 格概率表随机取一个位置
-- 返回该位置对应的奖品 ID，`logicModel = "rule_default"`
+概率表 Key 与库存 Key 不同：概率表使用 `big_market_strategy_rate_table_key_`，库存使用 `strategy_award_count_key_`。
 
-### 关键：原型模式（Prototype）
+## 3. 责任链：选择候选奖品
 
-`DefaultChainFactory.buildChain()` 通过 `applicationContext.getBean()` 获取链节点 Bean。
-链节点类上标注了 `@Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)`，
-每次 `getBean` 都返回新实例，确保不同策略的责任链 next 引用互不干扰。
+典型顺序：
 
----
-
-## 阶段二：规则树（抽奖后过滤）
-
-### 数据来源
-
-规则树从三张表加载并缓存：
-- `rule_tree`：树的基本信息（树名、根节点 Key）
-- `rule_tree_node`：每个节点的 key、ruleValue
-- `rule_tree_line`：节点间的边（from → to，条件 EQUAL/ALLOW/TAKE_OVER）
-
-### 三个树节点
-
-**节点 A：RuleLockLogicTreeNode（次数锁）**
-
-- 检查用户今日抽奖次数（`queryTodayUserRaffleCount`）是否 ≥ 配置的解锁门槛
-- **≥ 门槛（ALLOW）** → 奖品解锁，进入下一节点（通常是 rule_stock）
-- **< 门槛（TAKE_OVER）** → 奖品未解锁，走向兜底节点（rule_luck_award）
-
-**节点 B：RuleStockLogicTreeNode（库存扣减）**
-
-- 调用 `strategyDispatch.subtractionAwardStock()` 对 Redis 中的奖品库存做原子 decrement
-- **库存 > 0（TAKE_OVER）** → 扣减成功，写入延迟队列（异步同步到 MySQL），返回该奖品
-- **库存 = 0（ALLOW）** → 库存不足，走向兜底节点（rule_luck_award）
-
-**节点 C：RuleLuckAwardLogicTreeNode（兜底奖品）**
-
-- 返回配置好的兜底奖品 ID（通常是随机积分）
-- 树的叶子节点，无后续边
-
-### 规则树遍历示意
-
-```
-                 [rule_lock]
-                /           \
-         ALLOW/             \TAKE_OVER（未解锁）
-              /               \
-        [rule_stock]       [rule_luck_award]
-        /           \
-  TAKE_OVER/        \ALLOW（无库存）
-  （扣减成功）         \
-  返回原奖品       [rule_luck_award]
+```text
+rule_blacklist → rule_weight → rule_default
 ```
 
----
+| 节点 | 行为 |
+| --- | --- |
+| `BlackListLogicChain` | 命中黑名单时选择配置的兜底候选奖 |
+| `RuleWeightLogicChain` | 精确匹配当前积分值，在对应奖品子集表中抽取 |
+| `DefaultLogicChain` | 从默认概率表抽取 |
 
-## 概率表的数学原理
+权重规则示例：
 
-装配时将奖品按概率展开成一个 10000 格的数组并乱序（Fisher-Yates shuffle）：
+```text
+4000:102,103,104,105 5000:102,103,104,105,106,107
+```
 
-| 奖品 ID | 概率 | 占格数 |
-|---------|------|--------|
-| 101（一等奖） | 0.01 | 100 格 |
-| 102（二等奖） | 0.05 | 500 格 |
-| 103（三等奖） | 0.94 | 9400 格 |
+当前使用 `AnalyticalEqual`，用户分值必须与 4000、5000 等键精确相等才命中；代码中虽保留区间匹配实现，但未启用。
 
-抽奖时：`RandomUtil.nextInt(10000)` 随机取下标，O(1) 复杂度命中奖品，
-避免了每次抽奖都做概率计算的 CPU 开销。
+链节点使用 Prototype scope。节点保存 `next` 引用，若使用单例，不同策略构建的链可能互相覆盖。
 
----
+## 4. 规则树：校验候选奖品
 
-## 库存的"两级"设计
+规则树来自：
 
-奖品库存分两级：
+- `rule_tree`：树与根节点。
+- `rule_tree_node`：节点及配置值。
+- `rule_tree_line`：节点之间的条件边。
 
-| 级别 | 存储 | 操作 | 时机 |
-|------|------|------|------|
-| Redis | `strategy_award_count:{strategyId}_{awardId}` | 原子 DECR | 每次抽奖实时扣减 |
-| MySQL | `strategy_award.stock_count_surplus` | 批量 UPDATE | `UpdateAwardStockJob` 异步从 Redis 延迟队列读取后更新 |
+典型结构：
 
-这样设计的原因：Redis 操作是原子的，高并发下不会超卖；MySQL 批量更新降低写压力。
-真实库存以 Redis 为准，MySQL 是最终落库记录。
+```text
+                rule_lock
+              /           \
+       达到门槛             未达到
+          /                   \
+    rule_stock          rule_luck_award
+      /     \
+   有库存   无库存
+     |        \
+   原奖品   rule_luck_award
+```
+
+| 节点 | 行为 |
+| --- | --- |
+| `RuleLockLogicTreeNode` | 检查今日抽奖次数，未解锁则转幸运奖 |
+| `RuleStockLogicTreeNode` | Redis 原子预占库存；成功保留原奖，失败转幸运奖 |
+| `RuleLuckAwardLogicTreeNode` | 返回配置的兜底奖品 |
+
+`ALLOW` / `TAKE_OVER` 是树边语义，不能脱离具体节点机械翻译成“成功/失败”。
+
+## 5. 库存预占与落库
+
+```text
+RuleStockLogicTreeNode
+  → Redis DECR，生成 reservation
+  → 中奖记录保存成功：confirm，进入延迟队列
+  → 保存前失败：release，恢复 Redis
+  → UpdateAwardStockJob：幂等回写 MySQL
+```
+
+Redis 负责热点并发控制，MySQL 保存持久化投影。确认失败会进入补偿任务，不能直接释放已产生中奖记录的库存。
+
+代码入口：`StrategyArmoryDispatch`、`O1Algorithm`、`DefaultChainFactory`、`DecisionTreeEngine`、`RuleStockLogicTreeNode`。

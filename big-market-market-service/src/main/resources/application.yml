@@ -18,9 +18,16 @@ nacos:
     accept-count: 10
 
 app:
+  security:
+    http:
+      enabled: ${HTTP_SECURITY_ENABLED:true}
   config:
     api-version: ${API_VERSION:v1}
     cross-origin: ${CROSS_ORIGIN:'*'}
+  auth:
+    session-check-enabled: ${AUTH_SESSION_CHECK_ENABLED:true}
+    service-url: ${AUTH_SERVICE_URL:http://127.0.0.1:8081}
+    internal-service-token: ${APP_INTERNAL_RPC_TOKEN:big-market-internal-dev}
   jwt:
     secret: ${JWT_SECRET:change-me-in-dev-only}
   admin:
@@ -137,7 +144,7 @@ dubbo:
     name: dubbo
     port: -1
   scan:
-    base-packages: com.dyx.market.trigger
+    base-packages: com.dyx.market.trigger,com.dyx.market.market.platform
   metadata-report:
     report-metadata: ${DUBBO_REPORT_METADATA:false}
     report-definition: ${DUBBO_REPORT_DEFINITION:false}
@@ -155,6 +162,19 @@ activity:
 erp:
   embedded-rpc-provider:
     enabled: ${ERP_EMBEDDED_RPC_PROVIDER_ENABLED:true}
+
+rewards:
+  storage-enabled: ${REWARD_EXPANSION_STORAGE_ENABLED:false}
+  enabled: ${REWARD_EXPANSION_ENABLED:false}
+  tasks:
+    storage-enabled: ${REWARD_TASK_STORAGE_ENABLED:false}
+    events-enabled: ${REWARD_TASK_EVENTS_ENABLED:false}
+  pools:
+    storage-enabled: ${ACTIVITY_POOL_STORAGE_ENABLED:false}
+    enabled: ${ACTIVITY_POOL_ENABLED:false}
+  sign-in:
+    mode: ${REWARD_SIGN_IN_MODE:legacy}
+    cutover-day: ${REWARD_SIGN_IN_CUTOVER_DAY:}
 
 management:
   endpoints:
@@ -174,3 +194,11 @@ logging:
     root: info
     com.dyx.market: info
   config: classpath:logback-spring.xml
+
+platform:
+  growth:
+    storage-enabled: ${PLATFORM_GROWTH_STORAGE_ENABLED:false}
+  game:
+    enabled: ${PLATFORM_GAME_ENABLED:false}
+  resources:
+    master-key: ${PLATFORM_RESOURCE_MASTER_KEY:}

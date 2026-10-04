@@ -25,4 +25,8 @@ public class ActivityDrawResponseDTO implements Serializable {
     // 排序编号【策略奖品配置的奖品顺序编号】
     private Integer awardIndex;
 
+    private String orderId;
+
+    private java.math.BigDecimal rewardCredit;
+
 }

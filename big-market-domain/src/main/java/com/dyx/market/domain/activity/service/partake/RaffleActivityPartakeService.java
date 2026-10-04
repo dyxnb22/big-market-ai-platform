@@ -121,4 +121,9 @@ public class RaffleActivityPartakeService extends AbstractRaffleActivityPartake 
         activityAccountPort.savePartakeOrder(aggregate);
     }
 
+    @Override
+    protected void doSaveAcceptedPartakeOrder(CreatePartakeOrderAggregate aggregate) {
+        activityAccountPort.saveAcceptedPartakeOrder(aggregate);
+    }
+
 }

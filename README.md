@@ -6,6 +6,8 @@ admin/config APIs, raffle/activity APIs, chatbot credit charging, account and
 quota services, local award/rebate/strategy capabilities, RabbitMQ messages,
 XXL-Job tasks, MySQL, Redis, Nacos, Prometheus, and Grafana.
 
+AI 积分平台扩展的业务、增长与技术范围见 [41 项综合计划](docs/ai-credit-platform-consolidated-plan.md) 和 [CSV](docs/ai-credit-platform-consolidated-plan.csv)。代码及 V18 Review 修复已归并到本工作树，入口、默认关闭的开关和迁移合同见 [代码交接](docs/ai-credit-platform-code-handoff.md)。当前整合与验收状态见 [整合记录](docs/ai-credit-platform-integration-status.md)；2026-10-03 的 316 项 Maven、7／14 组平台结果为前一版本证据，最终验收仍在接续。
+
 ## Services
 
 | Service | Port | Responsibility |
@@ -89,10 +91,10 @@ E2E 使用同一个演示账号并会改变积分/额度状态，因此
 | Git | `main` at `03a9a30` (`Improve platform services and frontend workflows`) |
 | Command | `mvn -B verify -DfailIfNoTests=false`, static/Compose/Prometheus/security gates, and `./scripts/acceptance.sh --reuse` |
 | Result | **PASS** — 19 reactor modules, runtime safety 99 checks/0 failures, Mapper/DDL 23 checks/0 failures (`compared=145`, `exceptions=8`), Compose and Prometheus configuration valid. |
-| Scope | Full reuse acceptance passed: all seven applications healthy, Web HTTP 200, microservice smoke 20/20, Nacos runtime configuration, XXL executor registration, raffle-award/account closure, chat-refund E2E, and Playwright 18/18 in two consecutive single-worker runs. Fresh-volume and secure-overlay runtime verification remain pending. |
+| Scope | Full reuse acceptance passed: all seven applications healthy, Web HTTP 200, microservice smoke 20/20, Nacos runtime configuration, XXL executor registration, raffle-award/account closure, chat-refund E2E, and Playwright 18/18 in two consecutive single-worker runs. Fresh-volume and secure-overlay checks were not executed for this historical baseline. |
 
-This table records current static/configuration and reuse-acceptance evidence.
-Fresh-volume and full secure-overlay verification require separate Docker runs; see
+This table records the historical 2026-07-20 baseline. Its fresh/secure limits
+are separate from the 2026-10-03 expansion evidence below; see
 [docs/LEARNING-FREEZE.md](docs/LEARNING-FREEZE.md).
 
 ## Frontend
@@ -120,3 +122,17 @@ Frontend API calls use `http://127.0.0.1:8080/api/v1` by default.
 This repository is a learning environment. Build success, local smoke tests,
 guardrail scripts, and code/documentation consistency are the completion
 standard. It does not include a real production canary or observation period.
+
+
+The user-authorized expansion branch `codex/ai-credit-platform-20261003` has
+separate E0–E1 working-tree evidence from 2026-10-03: clean verification (19 modules,
+235 tests), full isolated fresh/secure acceptance, and activated random sign,
+manual first-draw rewards, task-event ingestion, finite pools and recovery.
+The enabled stack passed 47 Playwright tests in two consecutive runs
+(27 mocked API / 20 real-stack cases). Five actual process-exit boundaries,
+budget races, late rejected grants, identity persistence and live RPC security
+were checked with 172 reward/identity assertions plus 27 secure assertions.
+See [implementation plan section 12](docs/ai-credit-platform-implementation-plan.md#12-2026-10-03freshsecure-与新奖励启用验收)
+for artifact hashes, default-stack restoration and precise unverified boundaries.
+This evidence does not change the historical freeze commit or establish
+production readiness; expansion flags remain off in the normal environment.

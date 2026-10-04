@@ -51,13 +51,19 @@ ORIG_API_KEY="$(curl -fsS "$API/admin/config/get?namespace=chatbot&configKey=api
   -H "Authorization: Bearer $ADMIN_TOKEN" | json_field "d.get('data',{}).get('configValue','')")"
 ORIG_PROVIDER="$(curl -fsS "$API/admin/config/get?namespace=chatbot&configKey=provider" \
   -H "Authorization: Bearer $ADMIN_TOKEN" | json_field "d.get('data',{}).get('configValue','deepseek')")"
+ORIG_COST="$(curl -fsS "$API/admin/config/get?namespace=chatbot&configKey=costPerAsk" \
+  -H "Authorization: Bearer $ADMIN_TOKEN" | json_field "d.get('data',{}).get('configValue','0')")"
 
 restore_config() {
-  python3 - "$API" "$ADMIN_TOKEN" "$ORIG_API_KEY" "$ORIG_PROVIDER" <<'PY'
-import json, sys, urllib.request
-api, token, api_key, provider = sys.argv[1:5]
+  CHAT_REFUND_API="$API" CHAT_REFUND_ADMIN_TOKEN="$ADMIN_TOKEN" \
+    CHAT_REFUND_API_KEY="$ORIG_API_KEY" CHAT_REFUND_PROVIDER="$ORIG_PROVIDER" \
+    CHAT_REFUND_COST="$ORIG_COST" python3 - <<'PY'
+import json, os, urllib.request
+api, token = os.environ['CHAT_REFUND_API'], os.environ['CHAT_REFUND_ADMIN_TOKEN']
 headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
-for key, value in [("apiKey", api_key), ("provider", provider)]:
+for key, value in [('apiKey', os.environ['CHAT_REFUND_API_KEY']),
+                   ('provider', os.environ['CHAT_REFUND_PROVIDER']),
+                   ('costPerAsk', os.environ['CHAT_REFUND_COST'])]:
     body = json.dumps({"namespace": "chatbot", "configKey": key, "configValue": value, "description": "restore"}).encode()
     req = urllib.request.Request(f"{api}/admin/config/save", data=body, headers=headers, method="POST")
     urllib.request.urlopen(req).read()
@@ -71,7 +77,18 @@ curl -fsS "$API/admin/config/save" -H "Authorization: Bearer $ADMIN_TOKEN" \
 curl -fsS "$API/admin/config/save" -H "Authorization: Bearer $ADMIN_TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{"namespace":"chatbot","configKey":"apiKey","configValue":"invalid-e2e-key","description":"e2e"}' >/dev/null
-sleep 2
+curl -fsS "$API/admin/config/save" -H "Authorization: Bearer $ADMIN_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"namespace":"chatbot","configKey":"costPerAsk","configValue":"1","description":"e2e"}' >/dev/null
+# 本地免费默认值不证明退款；先等 chatbot 收到明确的远程 1 P 报价。
+PAID_QUOTE=false
+for _attempt in $(seq 1 20); do
+  PAID_QUOTE="$(curl -fsS "$API/chatbot/pricing" | json_field \
+    "d.get('data',{}).get('replyMode') == 'remote' and d.get('data',{}).get('quotedCredit') == 1 and d.get('data',{}).get('available') is True" || true)"
+  [ "$PAID_QUOTE" = "True" ] && break
+  sleep 1
+done
+[ "$PAID_QUOTE" = "True" ] || fail "chatbot did not receive the remote 1-credit quote"
 
 REQ_AI="e2e-ai-fail-$(date +%s)"
 ASK_CODE="$(curl -sS "$API/chatbot/ask" -H "Authorization: Bearer $TOKEN" \
@@ -91,6 +108,20 @@ before, after = (Decimal(sys.argv[1]), Decimal(sys.argv[2]))
 if before != after:
     raise SystemExit(f"balance not restored after AI fail refund: before={before} after={after}")
 PY
+BILL="$(curl -fsS "$API/chatbot/usage-bills/by-request?requestId=$REQ_AI" \
+  -H "Authorization: Bearer $TOKEN")"
+CHAT_REFUND_BILL="$BILL" python3 - <<'PY'
+import json, os
+bill = json.loads(os.environ['CHAT_REFUND_BILL'])
+if bill.get('code') != '0000':
+    raise SystemExit('original invocation bill lookup failed')
+bill = bill['data']
+if bill.get('quotedCredit') != 1 or bill.get('billingState') != 'refunded':
+    raise SystemExit('expected an actual 1-credit charge and refunded bill, not merely an unchanged balance')
+if bill.get('chargedCredit') != 1 or bill.get('refundedCredit') != 1 or bill.get('netCredit') != 0:
+    raise SystemExit('original charge/refund amounts do not close to zero net cost')
+PY
+pass "original bill confirms charge=1, refund=1, net=0"
 pass "AI failure refunded credit (balance $balance_before -> $balance_after_ai)"
 
 echo

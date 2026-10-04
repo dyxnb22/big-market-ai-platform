@@ -1,25 +1,28 @@
 package com.dyx.market.chatbot.application;
 
 import com.dyx.market.chatbot.client.MarketCreditGatewayClient;
+import com.dyx.market.chatbot.billing.ChatInvocation;
+import com.dyx.market.chatbot.billing.ChatInvocationRepository;
 import com.dyx.market.chatbot.support.ChatTokenUserSupport;
+import com.alibaba.fastjson.JSON;
 import com.dyx.market.infrastructure.adapter.repository.ChatCreditSessionSupport;
 import com.dyx.market.infrastructure.adapter.repository.ChatRequestIdempotencySupport;
 import com.dyx.market.management.config.PlatformConfigService;
 import com.dyx.market.trigger.api.dto.ChatbotAskRequestDTO;
 import com.dyx.market.trigger.api.dto.ChatbotAskResponseDTO;
+import com.dyx.market.trigger.api.dto.ChatbotPricingResponseDTO;
 import com.dyx.market.types.enums.ResponseCode;
 import com.dyx.market.types.exception.AppException;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
-import org.springframework.core.ParameterizedTypeReference;
-import org.springframework.http.*;
+import com.dyx.market.chatbot.provider.AiProviderAdapter;
 import org.springframework.stereotype.Service;
-import org.springframework.web.client.RestTemplate;
 
 import jakarta.annotation.Resource;
 import java.math.BigDecimal;
-import java.net.URI;
-import java.net.URISyntaxException;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.*;
 
 /**
@@ -33,7 +36,6 @@ public class ChatbotApplicationService {
 
     private static final String CONFIG_NS_CHATBOT = "chatbot";
     private static final String PROVIDER_DEEPSEEK = "deepseek";
-    private static final String JSON_KEY_CONTENT = "content";
     private static final String DEFAULT_PROVIDER = "local";
     private static final String DEFAULT_API_KEY = "";
     private static final String DEFAULT_BASE_URL = "https://api.deepseek.com";
@@ -54,11 +56,40 @@ public class ChatbotApplicationService {
     @Resource
     private ChatTokenUserSupport chatTokenUserSupport;
     @Resource
-    private RestTemplate restTemplate;
+    private ChatInvocationRepository chatInvocationRepository;
+    @Resource
+    private AiProviderAdapter aiProviderAdapter;
 
     /** 部署时固定的远程主机白名单；Nacos 可以选择提供商，但不能动态增加主机。 */
     @org.springframework.beans.factory.annotation.Value("${chatbot.remote.allowed-hosts:api.deepseek.com}")
     private String allowedRemoteHosts;
+
+    /** 迁移后启用持久去重；部署配置可在迁移前保持旧路径。 */
+    @org.springframework.beans.factory.annotation.Value("${chatbot.billing.enabled:true}")
+    private boolean durableBillingEnabled;
+
+    /** 与 ask 使用同一配置快照和有效价格规则；不读取账户、不创建账单或暴露提供商凭证。 */
+    public ChatbotPricingResponseDTO pricing() {
+        ChatbotRuntimeConfig config = ChatbotRuntimeConfig.from(
+                platformConfigService.snapshotValues(CONFIG_NS_CHATBOT));
+        boolean remote = isChargeableRemoteProvider(config);
+        int cost = remote ? parseCostConfig(config.costPerAsk) : 0;
+        boolean available = config.enabled && (cost == 0 || durableBillingEnabled);
+        if (remote) {
+            try {
+                validateRemoteBaseUrl(config.baseUrl);
+            } catch (AppException e) {
+                available = false;
+            }
+        }
+        return ChatbotPricingResponseDTO.builder()
+                .available(available)
+                .replyMode(remote ? "remote" : "local")
+                .model(remote ? config.model : DEFAULT_PROVIDER)
+                .priceMode("fixed")
+                .quotedCredit(BigDecimal.valueOf(cost))
+                .build();
+    }
 
     /**
      * AI 对话主流程：校验开关与参数 → 扣减积分 → 调用 AI → 返回回答。
@@ -72,7 +103,19 @@ public class ChatbotApplicationService {
         }
         ChatbotRuntimeConfig runtimeConfig = ChatbotRuntimeConfig.from(
                 platformConfigService.snapshotValues(CONFIG_NS_CHATBOT));
+        String authenticatedUser = chatTokenUserSupport.resolveUserId(token);
+        if (StringUtils.isNotBlank(token) && StringUtils.isBlank(authenticatedUser)) {
+            throw new AppException(ResponseCode.Login.TOKEN_ERROR.getCode(), "登录已失效，请重新登录");
+        }
         if (!runtimeConfig.enabled) {
+            if (durableBillingEnabled && StringUtils.isNotBlank(authenticatedUser)
+                    && StringUtils.isNotBlank(request.getRequestId())) {
+                ChatInvocation existing = chatInvocationRepository.findByRequest(authenticatedUser, request.getRequestId());
+                if (existing != null) {
+                    validateRequestHash(existing, request);
+                    return replayInvocation(existing);
+                }
+            }
             return disabledResponse(token);
         }
 
@@ -81,8 +124,17 @@ public class ChatbotApplicationService {
         if (effectiveCost > 0 && StringUtils.isBlank(token)) {
             throw new AppException(ResponseCode.Login.TOKEN_ERROR.getCode(), ResponseCode.Login.TOKEN_ERROR.getInfo());
         }
-        String userId = resolveUserIdForAsk(token, effectiveCost);
-        String requestId = StringUtils.defaultIfBlank(request.getRequestId(), UUID.randomUUID().toString());
+        String userId = resolveUserIdForAsk(token, effectiveCost, authenticatedUser);
+        String requestId = StringUtils.isBlank(request.getRequestId())
+                ? com.dyx.market.chatbot.support.ChatRequestIds.generate() : request.getRequestId();
+        request.setRequestId(requestId);
+
+        if (durableBillingEnabled && !"__anonymous__".equals(userId)) {
+            return askDurable(request, token, userId, runtimeConfig, effectiveCost);
+        }
+        if (!durableBillingEnabled && effectiveCost > 0) {
+            throw new AppException(ResponseCode.UN_ERROR.getCode(), "持久账单尚未启用，暂时不能接受积分付费调用");
+        }
 
         ChatRequestIdempotencySupport.CachedChatResponse cached =
                 chatRequestIdempotencySupport.findCompleted(userId, requestId);
@@ -130,7 +182,7 @@ public class ChatbotApplicationService {
                 return responseDto;
             } catch (Exception e) {
                 log.error("AI call failed after credit deduction, refunding requestId:{}", creditResult.requestId, e);
-                String failureAnswer = handleRefundAfterAiFailure(token, creditResult.requestId);
+                String failureAnswer = handleRefundAfterAiFailure(token, creditResult.requestId, userId);
                 String errorCode = ResponseCode.UN_ERROR.getCode();
                 chatRequestIdempotencySupport.complete(userId, requestId, ChatRequestIdempotencySupport.CachedChatResponse.builder()
                         .answer(failureAnswer)
@@ -151,15 +203,206 @@ public class ChatbotApplicationService {
         }
     }
 
-    private String resolveUserIdForAsk(String token, int effectiveCost) {
+    /** 登录用户的 SQL 执行权先于扣费；不因缓存／进程失效重发未知上游请求。 */
+    private ChatbotAskResponseDTO askDurable(ChatbotAskRequestDTO request, String token, String userId,
+                                             ChatbotRuntimeConfig config, int currentCost) {
+        String requestId = request.getRequestId();
+        ChatInvocation invocation = chatInvocationRepository.findByRequest(userId, requestId);
+        if (invocation == null) {
+            boolean remote = isChargeableRemoteProvider(config);
+            if (currentCost > 0 && (userId.length() > 32 || requestId.length() > 64
+                    || ("chat_refund_" + userId + "_" + requestId).length() > 64)) {
+                throw new AppException(ResponseCode.ILLEGAL_PARAMETER.getCode(), "请求编号超过当前积分业务键长度限制");
+            }
+            String provider = remote ? PROVIDER_DEEPSEEK : DEFAULT_PROVIDER;
+            String model = remote ? config.model : DEFAULT_PROVIDER;
+            String baseUrl = remote ? validateRemoteBaseUrl(config.baseUrl) : null;
+            invocation = chatInvocationRepository.createOrFind(ChatInvocation.builder()
+                    .invocationId(UUID.randomUUID().toString().replace("-", ""))
+                    .userId(userId).requestId(requestId).requestHash(requestHash(request))
+                    .provider(provider).model(model).baseUrl(baseUrl)
+                    .priceVersion(digest(JSON.toJSONString(Arrays.asList(provider, model, baseUrl, currentCost))))
+                    .quotedCredit(BigDecimal.valueOf(currentCost)).build());
+        }
+        validateRequestHash(invocation, request);
+        if (invocation.isTerminal()) {
+            return replayInvocation(invocation);
+        }
+
+        if (ChatInvocation.CREATED.equals(invocation.getState())
+                || ChatInvocation.LEGACY_PENDING.equals(invocation.getState())) {
+            ChatRequestIdempotencySupport.CachedChatResponse legacy =
+                    chatRequestIdempotencySupport.findCompleted(userId, requestId);
+            if (legacy != null) {
+                importLegacyResult(invocation, legacy);
+                return replayInvocation(chatInvocationRepository.findByRequest(userId, requestId));
+            }
+            if (ChatInvocation.LEGACY_PENDING.equals(invocation.getState())) {
+                throw pendingInvocation();
+            }
+            if (invocation.getDeductState() != null || chatRequestIdempotencySupport.hasRequest(userId, requestId)) {
+                BigDecimal knownCredit = invocation.getDeductAmount() == null
+                        ? null : BigDecimal.valueOf(invocation.getDeductAmount());
+                chatInvocationRepository.importLegacy(invocation, ChatInvocation.CREATED,
+                        ChatInvocation.LEGACY_PENDING, knownCredit, null, null,
+                        "历史请求尚未确认结果，请查看账单；不会重复调用模型");
+                throw pendingInvocation();
+            }
+        } else {
+            throw pendingInvocation();
+        }
+
+        boolean remote = PROVIDER_DEEPSEEK.equals(invocation.getProvider());
+        if (remote && (!PROVIDER_DEEPSEEK.equalsIgnoreCase(config.provider) || StringUtils.isBlank(config.apiKey))) {
+            rejectInvocation(invocation, ChatInvocation.CREATED, ResponseCode.UN_ERROR.getCode(),
+                    "原请求的模型凭证暂不可用，本次未发起扣费");
+        }
+        if (remote) {
+            // 旧快照也须符合当前部署白名单；白名单不靠 Nacos 扩大。
+            validateRemoteBaseUrl(invocation.getBaseUrl());
+        }
+        int cost = invocation.getQuotedCredit().intValueExact();
+        String claimedState = cost > 0 ? ChatInvocation.DEDUCTING : ChatInvocation.CALLING;
+        if (!chatInvocationRepository.transition(invocation, ChatInvocation.CREATED, claimedState)) {
+            return replayInvocation(chatInvocationRepository.findByRequest(userId, requestId));
+        }
+
+        BigDecimal balance;
+        if (cost > 0) {
+            try {
+                balance = marketCreditGatewayClient.fetchCreditBalance(token);
+            } catch (Exception e) {
+                rejectInvocation(invocation, ChatInvocation.DEDUCTING, ResponseCode.UN_ERROR.getCode(),
+                        "积分余额暂时无法确认，本次未发起扣费");
+                throw new AppException(ResponseCode.UN_ERROR.getCode(), "积分余额暂时无法确认，本次未发起扣费");
+            }
+            if (balance.compareTo(BigDecimal.valueOf(cost)) < 0) {
+                rejectInvocation(invocation, ChatInvocation.DEDUCTING,
+                        ResponseCode.USER_CREDIT_ACCOUNT_NO_AVAILABLE_AMOUNT.getCode(), "积分不足，未发起本次调用");
+            }
+            try {
+                balance = marketCreditGatewayClient.deductCredit(token, cost, requestId);
+            } catch (AppException e) {
+                if (ResponseCode.ILLEGAL_PARAMETER.getCode().equals(e.getCode())
+                        || ResponseCode.USER_CREDIT_ACCOUNT_NO_AVAILABLE_AMOUNT.getCode().equals(e.getCode())
+                        || ResponseCode.Login.TOKEN_ERROR.getCode().equals(e.getCode())) {
+                    rejectInvocation(invocation, ChatInvocation.DEDUCTING, e.getCode(), e.getInfo());
+                }
+                throw new AppException(ResponseCode.UN_ERROR.getCode(), "本次扣费结果待确认，请在用量账单中查看状态");
+            } catch (Exception e) {
+                log.warn("Chat debit result needs confirmation invocationId:{}", invocation.getInvocationId());
+                throw new AppException(ResponseCode.UN_ERROR.getCode(), "本次扣费结果待确认，请在用量账单中查看状态");
+            }
+            if (!chatInvocationRepository.transition(invocation, ChatInvocation.DEDUCTING, ChatInvocation.DEDUCTED)
+                    || !chatInvocationRepository.transition(invocation, ChatInvocation.DEDUCTED, ChatInvocation.CALLING)) {
+                throw pendingInvocation();
+            }
+        } else {
+            balance = queryBalanceOrUnknown(token);
+        }
+
+        String answer;
+        try {
+            answer = remote
+                    ? callDeepSeek(request.getMessage(), config.apiKey, invocation.getBaseUrl(), invocation.getModel())
+                    : localFallback(request.getMessage());
+        } catch (Exception e) {
+            String failureAnswer = cost > 0
+                    ? handleRefundAfterAiFailure(token, requestId, userId) : "AI 服务暂时不可用，本次未消费积分";
+            try {
+                chatInvocationRepository.complete(invocation, ChatInvocation.CALLING, ChatInvocation.FAILED,
+                        null, ResponseCode.UN_ERROR.getCode(), failureAnswer);
+            } catch (Exception storageException) {
+                // 退款仍由原会话／Job 接管，调用记录写入失败不能阻断资金补偿。
+                log.error("Failed to record AI failure invocationId:{}", invocation.getInvocationId(), storageException);
+            }
+            throw new AppException(ResponseCode.UN_ERROR.getCode(), failureAnswer);
+        }
+        ChatbotAskResponseDTO response = ChatbotAskResponseDTO.builder()
+                .intent("chat").toolName(invocation.getProvider()).success(true).answer(answer)
+                .creditDeducted(BigDecimal.valueOf(cost)).creditBalance(balance)
+                .requestId(requestId).invocationId(invocation.getInvocationId())
+                .invocationState(ChatInvocation.SUCCEEDED).build();
+        // 写结果失败时保持 CALLING 等待核验，不能把持久化异常当作模型失败而退款。
+        if (!chatInvocationRepository.complete(invocation, ChatInvocation.CALLING, ChatInvocation.SUCCEEDED,
+                JSON.toJSONString(response), null, null)) {
+            throw pendingInvocation();
+        }
+        return response;
+    }
+
+    private void importLegacyResult(ChatInvocation invocation, ChatRequestIdempotencySupport.CachedChatResponse cached) {
+        ChatbotAskResponseDTO response = ChatbotAskResponseDTO.builder()
+                .intent("chat").toolName(cached.getToolName()).success(cached.isSuccess()).answer(cached.getAnswer())
+                .creditDeducted(cached.getCreditDeducted()).creditBalance(cached.getCreditBalance())
+                .requestId(invocation.getRequestId()).invocationId(invocation.getInvocationId())
+                .invocationState(cached.isSuccess() ? ChatInvocation.SUCCEEDED : ChatInvocation.FAILED).build();
+        chatInvocationRepository.importLegacy(invocation, invocation.getState(), response.getInvocationState(),
+                cached.getCreditDeducted(), JSON.toJSONString(response), cached.getErrorCode(), cached.getErrorMessage());
+    }
+
+    private ChatbotAskResponseDTO replayInvocation(ChatInvocation invocation) {
+        if (invocation != null && ChatInvocation.SUCCEEDED.equals(invocation.getState())) {
+            if (StringUtils.isBlank(invocation.getResponseJson())) {
+                throw new AppException(ResponseCode.UN_ERROR.getCode(), "结果已过保留期，请查看原账单");
+            }
+            return JSON.parseObject(invocation.getResponseJson(), ChatbotAskResponseDTO.class);
+        }
+        if (invocation != null && invocation.isTerminal()) {
+            throw new AppException(StringUtils.defaultIfBlank(invocation.getErrorCode(), ResponseCode.UN_ERROR.getCode()),
+                    StringUtils.defaultIfBlank(invocation.getErrorMessage(), "请求未完成，请查看账单"));
+        }
+        throw pendingInvocation();
+    }
+
+    private void rejectInvocation(ChatInvocation invocation, String expectedState, String code, String message) {
+        if (!chatInvocationRepository.complete(invocation, expectedState, ChatInvocation.REJECTED, null, code, message)) {
+            throw pendingInvocation();
+        }
+        throw new AppException(code, message);
+    }
+
+    private BigDecimal queryBalanceOrUnknown(String token) {
+        try {
+            return marketCreditGatewayClient.fetchCreditBalance(token);
+        } catch (Exception e) {
+            log.warn("Credit balance unavailable for free invocation");
+            return null;
+        }
+    }
+
+    private static AppException pendingInvocation() {
+        return new AppException(ResponseCode.UN_ERROR.getCode(), "原请求正在处理或结果待确认，请在用量账单中查看状态");
+    }
+
+    private static void validateRequestHash(ChatInvocation invocation, ChatbotAskRequestDTO request) {
+        if (!requestHash(request).equals(invocation.getRequestHash())) {
+            throw new AppException(ResponseCode.ILLEGAL_PARAMETER.getCode(), "同一请求编号不能用于不同内容");
+        }
+    }
+
+    private static String requestHash(ChatbotAskRequestDTO request) {
+        return digest(JSON.toJSONString(Arrays.asList(request.getMessage(), request.getActivityId())));
+    }
+
+    private static String digest(String value) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 unavailable", e);
+        }
+    }
+
+    private String resolveUserIdForAsk(String token, int effectiveCost, String authenticatedUser) {
         if (effectiveCost > 0) {
-            String userId = chatTokenUserSupport.resolveUserId(token);
-            if (StringUtils.isBlank(userId)) {
+            if (StringUtils.isBlank(authenticatedUser)) {
                 throw new AppException(ResponseCode.Login.TOKEN_ERROR.getCode(), ResponseCode.Login.TOKEN_ERROR.getInfo());
             }
-            return userId;
+            return authenticatedUser;
         }
-        return StringUtils.defaultIfBlank(chatTokenUserSupport.resolveUserId(token), "__anonymous__");
+        if (StringUtils.isNotBlank(token) && StringUtils.isBlank(authenticatedUser))
+            throw new AppException(ResponseCode.Login.TOKEN_ERROR.getCode(), "登录已失效，请重新登录");
+        return StringUtils.defaultIfBlank(authenticatedUser, "__anonymous__");
     }
 
     private ChatbotAskResponseDTO replayFromCache(ChatRequestIdempotencySupport.CachedChatResponse cached) {
@@ -181,9 +424,10 @@ public class ChatbotApplicationService {
                 .build();
     }
 
-    private String handleRefundAfterAiFailure(String token, String requestId) {
+    private String handleRefundAfterAiFailure(String token, String requestId, String acceptedUserId) {
         boolean refundSucceeded = false;
-        String userId = chatTokenUserSupport.resolveUserId(token);
+        // 已接受调用的补偿身份不随后续禁用／会话撤销消失；仅按原扣费号接续退款。
+        String userId = acceptedUserId;
         try {
             marketCreditGatewayClient.refundCredit(token, requestId);
             if (StringUtils.isNotBlank(userId)) {
@@ -260,71 +504,13 @@ public class ChatbotApplicationService {
                 && StringUtils.isNotBlank(runtimeConfig.apiKey);
     }
 
-    @SuppressWarnings("unchecked")
     private String callDeepSeek(String userMessage, String apiKey, String baseUrl, String model) {
-        String validatedBaseUrl = validateRemoteBaseUrl(baseUrl);
-        String url = validatedBaseUrl + "/v1/chat/completions";
-
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        headers.setBearerAuth(apiKey);
-
-        Map<String, Object> message = new HashMap<>();
-        message.put("role", "user");
-        message.put(JSON_KEY_CONTENT, userMessage);
-
-        Map<String, Object> body = new HashMap<>();
-        body.put("model", model);
-        body.put("messages", Collections.singletonList(message));
-        body.put("stream", false);
-
-        ResponseEntity<Map<String, Object>> response = restTemplate.exchange(
-                url, HttpMethod.POST, new HttpEntity<>(body, headers),
-                new ParameterizedTypeReference<Map<String, Object>>() {});
-
-        if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
-            List<Map<String, Object>> choices = (List<Map<String, Object>>) response.getBody().get("choices");
-            if (choices != null && !choices.isEmpty()) {
-                Map<String, Object> msg = (Map<String, Object>) choices.get(0).get("message");
-                if (msg != null && msg.get(JSON_KEY_CONTENT) != null) {
-                    return msg.get(JSON_KEY_CONTENT).toString();
-                }
-            }
-        }
-        throw new AppException(ResponseCode.UN_ERROR.getCode(), "DeepSeek 返回异常: " + response.getStatusCode());
+        return aiProviderAdapter.generate(new AiProviderAdapter.Request(baseUrl, apiKey, model,
+                List.of(new AiProviderAdapter.Message("user", userMessage)), 2048)).answer();
     }
 
     private String validateRemoteBaseUrl(String baseUrl) {
-        if (StringUtils.isBlank(baseUrl)) {
-            throw new AppException(ResponseCode.ILLEGAL_PARAMETER.getCode(), "远程 AI 地址不能为空");
-        }
-        try {
-            URI uri = new URI(baseUrl.trim());
-            String host = uri.getHost();
-            if (!"https".equalsIgnoreCase(uri.getScheme())
-                    || StringUtils.isBlank(host)
-                    || uri.getUserInfo() != null
-                    || uri.getQuery() != null
-                    || uri.getFragment() != null
-                    || (uri.getPort() != -1 && uri.getPort() != 443)
-                    || (uri.getPath() != null && !uri.getPath().isEmpty() && !"/".equals(uri.getPath()))
-                    || !isAllowedRemoteHost(host)) {
-                throw new AppException(ResponseCode.ILLEGAL_PARAMETER.getCode(), "远程 AI 地址不在 HTTPS 允许列表中");
-            }
-            return "https://" + host.toLowerCase(Locale.ROOT);
-        } catch (URISyntaxException e) {
-            throw new AppException(ResponseCode.ILLEGAL_PARAMETER.getCode(), "远程 AI 地址格式非法");
-        }
-    }
-
-    private boolean isAllowedRemoteHost(String host) {
-        if (StringUtils.isBlank(allowedRemoteHosts)) {
-            return false;
-        }
-        return Arrays.stream(allowedRemoteHosts.split(","))
-                .map(String::trim)
-                .map(value -> value.toLowerCase(Locale.ROOT))
-                .anyMatch(value -> value.equals(host.toLowerCase(Locale.ROOT)));
+        return aiProviderAdapter.validateBaseUrl(baseUrl);
     }
 
     private String localFallback(String userMessage) {

@@ -624,6 +624,13 @@ input { outline: none; }
 .history-item strong.ledger-in { color: #16a34a; }
 .history-item strong.ledger-out { color: #dc2626; }
 
+.usage-bill-items { display: flex; flex-direction: column; gap: 8px; max-height: 300px; overflow-y: auto; }
+.usage-bill-meta { color: var(--muted); font-size: 12px; margin-top: 4px; overflow-wrap: anywhere; }
+.usage-bill-controls { display: flex; gap: 8px; margin-top: 8px; }
+.usage-bill-controls .action-btn { width: auto; flex: 1; padding: 8px; font-size: 12px; }
+.usage-result-btn { border: 0; background: transparent; color: var(--text); padding: 6px 0 0; cursor: pointer; font-size: 12px; text-decoration: underline; }
+.usage-answer { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 8px; border-top: 1px solid var(--line); padding-top: 8px; max-height: 240px; overflow-y: auto; }
+
 /* ===== 操作按钮 ===== */
 .action-btn {
   width: 100%;
@@ -1252,3 +1259,16 @@ th { color: var(--muted); font-weight: 700; }
   .login-container { width: min(400px, 90vw); padding: 24px; }
   .landing-hero h1 { font-size: 32px; }
 }
+.reward-task-card { padding: 14px; }
+.reward-task-amount { margin-top: 10px; font-weight: 600; color: var(--brand); }
+.reward-task-message { margin: 8px 0 12px; font-size: 13px; line-height: 1.6; }
+.reward-tasks > .action-btn { margin-top: 10px; }
+
+/* Limited activity cards reuse the existing drawer and operations layout. */
+.activity-pool-card { display: grid; gap: 8px; margin-bottom: 12px; }
+.activity-pool-card p { margin: 0; }
+.pool-prizes { padding-left: 18px; margin: 0; line-height: 1.7; font-size: 13px; }
+.pool-draft-json { display: block; width: 100%; box-sizing: border-box; font-family: monospace; padding: 12px; margin: 10px 0; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #e2e8f0; }
+.pool-admin-card { margin-top: 16px; padding: 16px; border: 1px solid #475569; border-radius: 8px; }
+.pool-admin-card button { margin: 8px 8px 0 0; }
+.pool-admin-card pre { white-space: pre-wrap; overflow-wrap: anywhere; }

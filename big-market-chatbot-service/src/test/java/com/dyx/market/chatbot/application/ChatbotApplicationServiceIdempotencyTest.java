@@ -13,7 +13,7 @@ import org.junit.runner.RunWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnitRunner;
-import org.springframework.web.client.RestTemplate;
+import com.dyx.market.chatbot.provider.AiProviderAdapter;
 
 import java.math.BigDecimal;
 
@@ -38,7 +38,7 @@ public class ChatbotApplicationServiceIdempotencyTest {
     @Mock
     private ChatTokenUserSupport chatTokenUserSupport;
     @Mock
-    private RestTemplate restTemplate;
+    private AiProviderAdapter aiProviderAdapter;
 
     @InjectMocks
     private ChatbotApplicationService chatbotApplicationService;

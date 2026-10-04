@@ -29,6 +29,23 @@
         )
     </insert>
 
+    <!-- Preserve original status/buckets while obtaining an exclusive per-business-key lock. -->
+    <insert id="insertRollbackTombstone" parameterType="com.dyx.market.infrastructure.dao.po.RaffleQuotaDecrementLedger">
+        insert into raffle_quota_decrement_ledger(
+            user_id, activity_id, out_business_no, month, day, status, create_time, update_time
+        ) values (
+            #{userId}, #{activityId}, #{outBusinessNo}, #{month}, #{day}, 'rolled_back', now(), now()
+        ) on duplicate key update out_business_no = raffle_quota_decrement_ledger.out_business_no
+    </insert>
+
+    <!-- A duplicate INSERT already holds a shared lock; do not upgrade all retry readers to X. -->
+    <select id="queryByKeyForShare" parameterType="com.dyx.market.infrastructure.dao.po.RaffleQuotaDecrementLedger" resultMap="dataMap">
+        select user_id, activity_id, out_business_no, month, day, status, create_time, update_time
+        from raffle_quota_decrement_ledger
+        where user_id = #{userId} and activity_id = #{activityId} and out_business_no = #{outBusinessNo}
+        limit 1 for share
+    </select>
+
     <select id="queryByKey" parameterType="com.dyx.market.infrastructure.dao.po.RaffleQuotaDecrementLedger" resultMap="dataMap">
         select user_id, activity_id, out_business_no, month, day, status, create_time, update_time
         from raffle_quota_decrement_ledger

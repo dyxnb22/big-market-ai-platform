@@ -7,6 +7,11 @@ JWT 鉴权在 auth 服务实现。
 代码路径：
 
 - `big-market-auth-service/src/main/java/com/dyx/market/auth/AuthAccessController.java`
+- `big-market-auth-service/src/main/java/com/dyx/market/auth/login/LoginApplicationService.java`
+- `big-market-auth-service/src/main/java/com/dyx/market/auth/login/PasswordEncoderConfiguration.java`
+- `big-market-auth-service/src/main/java/com/dyx/market/auth/user/AuthUserRepository.java`
+- `big-market-auth-service/src/main/java/com/dyx/market/auth/user/JdbcAuthUserRepository.java`
+- `big-market-auth-service/src/main/java/com/dyx/market/auth/user/AuthUserSeedRunner.java`
 - `big-market-auth-service/src/main/java/com/dyx/market/auth/config/AuthExceptionHandler.java`
 - `big-market-domain/src/main/java/com/dyx/market/domain/auth/service/AuthService.java`
 - `big-market-domain/src/main/java/com/dyx/market/domain/auth/service/AbstractAuthService.java`（jjwt 0.11.x 签发/解析）
@@ -15,7 +20,7 @@ JWT 鉴权在 auth 服务实现。
 - `big-market-domain/src/main/java/com/dyx/market/domain/auth/util/JwtTokenUtils.java`
 - `big-market-domain/src/main/java/com/dyx/market/domain/auth/service/DefaultCredentialGuard.java`
 
-`AuthAccessController.login` 校验 `app.auth.dev-users` 中的学习账号，调用 `AuthService.createToken`，返回含 `openId`、`jti`、`iat`、`exp`、`subject` 的 JWT。`verify` 校验 token 有效性。`logout` 提取 `jti` 并写入共享 `ITokenRevocationService`：
+`AuthAccessController.login` 把凭证交给 `LoginApplicationService`，后者从 `big_market.auth_user` 查询账号状态并通过 Argon2id `PasswordEncoder` 校验哈希，成功后调用 `AuthService.createToken`。本地和验收环境可用 `app.auth.seed-users` 初始化演示账号；启动种子器只对缺失账号写入哈希，不覆盖既有密码、停用状态或已初始化角色；登录名与不可变业务 userId 分开，登录本身始终查数据库。响应仍返回 `userId`、JWT 和有效期。`verify` 校验 token 有效性。`logout` 提取 `jti` 并写入共享 `ITokenRevocationService`：
 
 | 模式 | 场景 | 行为 |
 | --- | --- | --- |
@@ -46,8 +51,13 @@ Redis 模式安全规则：
 - `/api/v1/raffle/activity/query_user_activity_account_by_token`
 - `/api/v1/raffle/activity/query_user_credit_account_by_token`
 - `/api/v1/raffle/activity/credit_pay_exchange_sku_by_token`
-- `/api/v1/raffle/activity/chat_credit_deduct_by_token` / `chat_credit_refund_by_token`
+- `/api/v1/raffle/activity/chat_credit_deduct_by_token`
 - `/api/v1/raffle/strategy/query_raffle_award_list_by_token`
+
+Chat 退款不属于普通用户 API。`/api/v1/internal/raffle/activity/chat_credit_refund_by_token`
+与 `chat_credit_mark_refund_pending_by_token` 由 `InternalChatServiceAuthInterceptor`
+校验 `X-Chat-Internal-Token`，Controller 再从用户 JWT 解析扣费归属；它们只供
+chatbot/message-job 补偿链路调用。
 
 ## 管理员授权
 
@@ -69,7 +79,7 @@ ERP、活动/策略预热等经网关走 **market-service**（`/api/**` 兜底�
 
 统一校验逻辑在 domain 层：
 
-- `big-market-domain/.../AdminAccessService.java` — 支持 `X-Admin-Token` 静态比对，或管理员 JWT + 白名单
+- `big-market-domain/.../AdminAccessService.java` — 支持 `X-Admin-Token` 静态运营身份，或 JWT 签名／吊销／当前会话版本与 ADMIN／OPERATOR 角色校验
 - HTTP：`OperationalAuthInterceptor` 校验通过后写入 `operationalAuthPassed` 请求属性（`OperationalAuthConstants`）
 - **Controller 不再重复** `hasAdminAccess()`；`ErpOperateController` 直接执行业务，异常由 `GlobalExceptionHandler` 统一返回
 - Dubbo：`ErpOperateServiceRPC` 无 token 重载直接拒绝；带 token 重载经 `DubboRpcAuthSupport.requireAdmin()` 校验后再委托 Controller
@@ -80,7 +90,7 @@ ERP、活动/策略预热等经网关走 **market-service**（`/api/**` 兜底�
 凭证方式（学习环境）：
 
 - 请求头 `X-Admin-Token: admin-dev-token`（与 `app.admin.token` / `erp.admin.token` 配置一致）
-- 或 `Authorization: Bearer <admin-jwt>`，且 JWT 的 `openId` 为 `admin`（默认 `app.admin.user-ids`）
+- 或 `Authorization: Bearer <admin-jwt>`，并通过 auth 当前会话查询：平台配置要求 ADMIN，ERP 允许 ADMIN／OPERATOR。用户名 admin 或旧白名单不授予角色
 
 ## 公开只读接口（无管理员鉴权）
 
@@ -112,4 +122,4 @@ flowchart TD
 
 ## 学习说明
 
-`app.auth.dev-users` 是本地学习用凭证源。`DefaultCredentialGuard` 在非开发 profile 下阻止不安全默认凭证。真实生产身份体系超出本作品集范围。
+`app.auth.seed-users` 只用于本地/验收账号种子，不承担登录时的凭证校验。`auth_user` 逻辑归 Auth 所有；Account 服务的积分和额度账户不是登录身份表。扩展分支提供默认关闭的注册、登录名、持久角色和版本化会话；注册只授予 USER。找回密码、MFA 或外部 OIDC 仍未提供。对应状态见 [整合记录](../ai-credit-platform-integration-status.md)。

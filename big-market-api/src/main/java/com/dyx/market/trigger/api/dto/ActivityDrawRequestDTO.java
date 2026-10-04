@@ -22,4 +22,7 @@ public class ActivityDrawRequestDTO implements Serializable {
      */
     private Long activityId;
 
+    /** Stable retry identity for published finite pools; optional on legacy activities. */
+    private String requestId;
+
 }

@@ -31,13 +31,15 @@ wait_for_actuator_up() {
 wait_for_stack_healthy() {
   local host="${1:-localhost}"
   local timeout_sec="${2:-180}"
-  wait_for_actuator_up "$host" 8080 "gateway" "$timeout_sec"
-  wait_for_actuator_up "$host" 8081 "auth" "$timeout_sec"
-  wait_for_actuator_up "$host" 8082 "admin" "$timeout_sec"
-  wait_for_actuator_up "$host" 8083 "market" "$timeout_sec"
-  wait_for_actuator_up "$host" 8084 "chatbot" "$timeout_sec"
-  wait_for_actuator_up "$host" 8085 "message-job" "$timeout_sec"
-  wait_for_actuator_up "$host" 8086 "account" "$timeout_sec"
+  local failed=0
+  wait_for_actuator_up "$host" 8080 "gateway" "$timeout_sec" || failed=1
+  wait_for_actuator_up "$host" 8081 "auth" "$timeout_sec" || failed=1
+  wait_for_actuator_up "$host" 8082 "admin" "$timeout_sec" || failed=1
+  wait_for_actuator_up "$host" 8083 "market" "$timeout_sec" || failed=1
+  wait_for_actuator_up "$host" 8084 "chatbot" "$timeout_sec" || failed=1
+  wait_for_actuator_up "$host" 8085 "message-job" "$timeout_sec" || failed=1
+  wait_for_actuator_up "$host" 8086 "account" "$timeout_sec" || failed=1
+  return "$failed"
 }
 
 resolve_stage_activity_id() {

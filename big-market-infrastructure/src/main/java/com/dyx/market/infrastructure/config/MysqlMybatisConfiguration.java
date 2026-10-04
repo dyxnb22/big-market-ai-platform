@@ -6,6 +6,7 @@ import org.mybatis.spring.SqlSessionFactoryBean;
 import org.mybatis.spring.annotation.MapperScan;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Primary;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 
 import javax.sql.DataSource;
@@ -20,6 +21,7 @@ import javax.sql.DataSource;
 public class MysqlMybatisConfiguration {
 
     @Bean("mysqlSqlSessionFactory")
+    @Primary
     public SqlSessionFactory mysqlSqlSessionFactory(DataSource mysqlDataSource,
                                                     Interceptor dbRouterDynamicMybatisPlugin) throws Exception {
         SqlSessionFactoryBean factoryBean = new SqlSessionFactoryBean();

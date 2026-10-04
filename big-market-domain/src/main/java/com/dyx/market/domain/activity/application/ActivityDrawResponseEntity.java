@@ -16,4 +16,8 @@ public class ActivityDrawResponseEntity {
 
     private Integer awardIndex;
 
+    private String orderId;
+
+    private java.math.BigDecimal rewardCredit;
+
 }

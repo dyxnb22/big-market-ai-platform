@@ -26,6 +26,8 @@ public interface IStrategyAwardStockDecrementLedgerDao {
     /** 原子更新账本中的剩余锁定库存。 */
     int updateLockSurplus(StrategyAwardStockDecrementLedger ledger);
 
+    int resetUnallocatedReservation(StrategyAwardStockDecrementLedger ledger);
+
     /** 将预占标记为已应用。 */
     int updateStatusApplied(String reservationId);
 

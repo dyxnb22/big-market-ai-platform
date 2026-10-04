@@ -73,7 +73,8 @@ balance_before="$(curl -fsS "$API/raffle/activity/query_user_credit_account_by_t
   | json_field "d['data']")"
 task_before="$(mysql_query "SELECT COALESCE(MAX(id),0) FROM ${DB_SCHEMA}.task;")"
 
-REQUEST_ID="freeze-e2e-$(date +%s)-$$"
+REQUEST_ID="e2e-$(date +%s)-$$"
+EXCHANGE_SOURCE="${USER_ID}_9901_${REQUEST_ID}"
 EXCHANGE="$(curl -fsS -X POST "$API/raffle/activity/credit_pay_exchange_sku_by_token" \
   -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
   -d "{\"sku\":9901,\"requestId\":\"$REQUEST_ID\"}")"
@@ -82,12 +83,33 @@ EXCHANGE="$(curl -fsS -X POST "$API/raffle/activity/credit_pay_exchange_sku_by_t
 balance_after_exchange="$(curl -fsS "$API/raffle/activity/query_user_credit_account_by_token" \
   -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{}' \
   | json_field "d['data']")"
-python3 - "$balance_before" "$balance_after_exchange" <<'PY'
+debit_record="$(mysql_query "SELECT COUNT(*),COALESCE(SUM(trade_amount),0) FROM (
+    SELECT user_id,out_business_no,trade_amount FROM ${DB_SCHEMA}.user_credit_order_000
+    UNION ALL SELECT user_id,out_business_no,trade_amount FROM ${DB_SCHEMA}.user_credit_order_001
+    UNION ALL SELECT user_id,out_business_no,trade_amount FROM ${DB_SCHEMA}.user_credit_order_002
+    UNION ALL SELECT user_id,out_business_no,trade_amount FROM ${DB_SCHEMA}.user_credit_order_003
+  ) c WHERE user_id='${USER_ID}' AND out_business_no='${EXCHANGE_SOURCE}';")"
+# Other acceptance draws can credit this shared demo account concurrently. Verify
+# this exact business source, rather than subtracting unrelated balance snapshots.
+python3 - "$debit_record" <<'PY'
 import sys
 from decimal import Decimal
-before, after = map(Decimal, sys.argv[1:])
-if before - after != Decimal("5.00"):
-    raise SystemExit(f"exchange did not deduct exactly 5 credits: {before} -> {after}")
+count, amount = sys.argv[1].split()
+if int(count) != 1 or Decimal(amount) != Decimal("-5"):
+    raise SystemExit(f"exchange requires one original debit of exactly 5: count={count}, amount={amount}")
+PY
+quota_record="$(mysql_query "SELECT COUNT(*),COALESCE(SUM(state='completed'),0),COALESCE(SUM(pay_amount),0) FROM (
+    SELECT user_id,out_business_no,state,pay_amount FROM ${DB_SCHEMA}.raffle_activity_order_000
+    UNION ALL SELECT user_id,out_business_no,state,pay_amount FROM ${DB_SCHEMA}.raffle_activity_order_001
+    UNION ALL SELECT user_id,out_business_no,state,pay_amount FROM ${DB_SCHEMA}.raffle_activity_order_002
+    UNION ALL SELECT user_id,out_business_no,state,pay_amount FROM ${DB_SCHEMA}.raffle_activity_order_003
+  ) q WHERE user_id='${USER_ID}' AND out_business_no='${EXCHANGE_SOURCE}';")"
+python3 - "$quota_record" <<'PY'
+import sys
+from decimal import Decimal
+count, completed, amount = sys.argv[1].split()
+if int(count) != 1 or int(completed) != 1 or Decimal(amount) != Decimal("5"):
+    raise SystemExit(f"exchange requires one completed original quota order: {sys.argv[1]}")
 PY
 pass "credit exchange deducted 5 and created draw quota"
 
@@ -124,6 +146,17 @@ TRIGGER="$(curl -fsS -b "$COOKIE_JAR" -X POST "$XXL_ADMIN/jobinfo/trigger" \
 award_state=""
 outbox_state=""
 credit_order_amount=""
+is_expected_credit_award_amount() {
+  python3 - "$1" <<'PY'
+import sys
+from decimal import Decimal, InvalidOperation
+try:
+    valid = Decimal(sys.argv[1]) == Decimal("5")
+except InvalidOperation:
+    valid = False
+raise SystemExit(0 if valid else 1)
+PY
+}
 for _ in $(seq 1 30); do
   award_state="$(mysql_query "SELECT award_state FROM (
       SELECT order_id,award_state FROM ${DB_SCHEMA}.user_award_record_000
@@ -144,7 +177,7 @@ for _ in $(seq 1 30); do
       UNION ALL SELECT out_business_no,trade_amount FROM ${DB_SCHEMA}.user_credit_order_003
     ) c WHERE out_business_no='${ORDER_ID}' LIMIT 1;" || true)"
   if [ "$award_state" = "completed" ] && [ "$outbox_state" = "dispatched" ] \
-      && [ "$credit_order_amount" = "5.00" ]; then
+      && is_expected_credit_award_amount "$credit_order_amount"; then
     break
   fi
   sleep 1
@@ -152,7 +185,7 @@ done
 
 [ "$award_state" = "completed" ] || fail "award record not completed (order=$ORDER_ID state=$award_state)"
 [ "$outbox_state" = "dispatched" ] || fail "award-credit outbox not dispatched (order=$ORDER_ID state=$outbox_state)"
-[ "$credit_order_amount" = "5.00" ] || fail "account credit order missing/wrong (order=$ORDER_ID amount=$credit_order_amount)"
+is_expected_credit_award_amount "$credit_order_amount" || fail "account credit order missing/wrong (order=$ORDER_ID amount=$credit_order_amount)"
 
 balance_final="$(curl -fsS "$API/raffle/activity/query_user_credit_account_by_token" \
   -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{}' \

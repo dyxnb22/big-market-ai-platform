@@ -58,7 +58,9 @@ public class EventPublisher {
      * 才能将对应任务标记为完成。
      */
     private void publishAndConfirm(String routingKey, String payload, String messageId) {
-        CorrelationData correlationData = new CorrelationData(messageId);
+        // Confirmation identifies this transport attempt. Redelivery keeps the original
+        // business messageId, but must not share an in-flight confirmation future.
+        CorrelationData correlationData = new CorrelationData();
         rabbitTemplate.convertAndSend("", routingKey, payload, message -> {
             if (messageId != null && !messageId.isEmpty()) {
                 message.getMessageProperties().setMessageId(messageId);

@@ -60,7 +60,7 @@ public interface IAccountQuotaService {
     /**
      * 抽奖确认后扣减额度计数器（总/月/日）。
      *
-     * <p>幂等：相同 outBusinessNo 重复调用安全。
+     * <p>幂等：相同 outBusinessNo 重复调用安全；原号已回滚时拒绝再次扣减。
      * 启用服务化模式时需 account-service 幂等台账 DDL 及冒烟验证。</p>
      */
     Response<Boolean> decrementQuota(AccountQuotaDecrementRequestDTO request);
@@ -68,7 +68,7 @@ public interface IAccountQuotaService {
     /**
      * 回滚先前扣减的额度（Saga 补偿）。
      *
-     * <p>即使对应 decrementQuota 从未执行也可安全调用。
+     * <p>即使对应 decrementQuota 从未执行也可安全调用；成功前持久封闭原号的迟到扣减。
      * 启用服务化模式时需 account-service 幂等台账 DDL 及冒烟验证。</p>
      */
     Response<Boolean> rollbackQuota(AccountQuotaRollbackRequestDTO request);

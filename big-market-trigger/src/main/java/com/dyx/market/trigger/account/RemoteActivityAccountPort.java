@@ -167,6 +167,16 @@ public class RemoteActivityAccountPort implements IActivityAccountPort {
         }
     }
 
+    @Override
+    public void saveAcceptedPartakeOrder(CreatePartakeOrderAggregate aggregate) {
+        String orderId = aggregate.getUserRaffleOrderEntity().getOrderId();
+        if (!decrementQuota(aggregate.getUserId(), aggregate.getActivityId(), orderId))
+            throw new AppException(ResponseCode.ACCOUNT_QUOTA_ERROR.getCode(), ResponseCode.ACCOUNT_QUOTA_ERROR.getInfo());
+        // A lost local commit response can still leave a real order. The pool queries it before
+        // continuing; it never returns quota or creates another order solely on an exception.
+        activityRepository.savePartakeOrderOnly(aggregate);
+    }
+
     /**
      * 抽奖失败补偿：仅当订单仍为 {@code create} 时标记 failed 并回滚远程额度；
      * 已 {@code used} 的订单跳过回滚，避免误退额度。

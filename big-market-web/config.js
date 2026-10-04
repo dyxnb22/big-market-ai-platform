@@ -7,6 +7,14 @@
  *   3. 非 localhost 主机名（IP/域名）→ /api/v1（避免跨域访问 127.0.0.1）
  *   4. localhost/127.0.0.1 加自定义端口 → http://127.0.0.1:8080/api/v1（python server.py 开发服务）
  */
+(function captureFirstAttribution() {
+  if (sessionStorage.getItem("first-attribution")) return;
+  var query = new URLSearchParams(location.search);
+  var channelId = query.get("channel"), campaignId = query.get("campaign"), version = Number(query.get("version"));
+  if (channelId && campaignId && /^[A-Za-z0-9:_-]{1,64}$/.test(channelId) && /^[A-Za-z0-9:_-]{1,64}$/.test(campaignId) && Number.isInteger(version) && version > 0) {
+    sessionStorage.setItem("first-attribution", JSON.stringify({ channelId: channelId, campaignId: campaignId, version: version }));
+  }
+})();
 var CONFIG = {
   API_BASE: (function() {
     var port = location.port;

@@ -6,19 +6,27 @@ server:
   port: ${SERVER_PORT:8081}
 
 app:
+  security:
+    http:
+      enabled: ${HTTP_SECURITY_ENABLED:true}
   config:
     api-version: ${API_VERSION:v1}
     cross-origin: ${CROSS_ORIGIN:'*'}
+  auth:
+    keys:
+      storage-enabled: ${AUTH_KEYS_STORAGE_ENABLED:false}
+      enabled: ${AUTH_KEYS_ENABLED:false}
+    session-check-enabled: ${AUTH_SESSION_CHECK_ENABLED:true}
+    service-url: ${AUTH_SERVICE_URL:http://127.0.0.1:8081}
+    internal-service-token: ${APP_INTERNAL_RPC_TOKEN:big-market-internal-dev}
+    registration-enabled: ${AUTH_REGISTRATION_ENABLED:false}
+    seed-admin-user-ids: ${AUTH_SEED_ADMIN_USER_IDS:${ADMIN_USER_IDS:admin}}
+  internal-rpc:
+    token: ${APP_INTERNAL_RPC_TOKEN:big-market-internal-dev}
   jwt:
     # 仅供开发环境使用的默认值；生产环境通过 JWT_SECRET 环境变量覆盖。
     # 如果非开发 Profile 仍使用该默认值，DefaultCredentialGuard 将拒绝启动。
     secret: ${JWT_SECRET:change-me-in-dev-only}
-  auth:
-    # 演示前端专用的开发环境凭据种子。
-    # 实际部署时通过 APP_AUTH_DEV_USERS 覆盖。
-    # 如果非开发 Profile 仍包含 "admin:admin" 或 "xiaofuge:demo"，
-    # DefaultCredentialGuard 将拒绝启动。
-    dev-users: ${APP_AUTH_DEV_USERS:xiaofuge:demo,admin:admin}
 
 # ── 默认凭据防护（DefaultCredentialGuard） ──
 # 仅允许在开发环境将 DEFAULT_CREDENTIAL_GUARD_ENABLED=false。
@@ -55,3 +63,7 @@ logging:
     root: info
     com.dyx.market: info
   config: classpath:logback-spring.xml
+
+platform:
+  growth:
+    storage-enabled: ${PLATFORM_GROWTH_STORAGE_ENABLED:false}

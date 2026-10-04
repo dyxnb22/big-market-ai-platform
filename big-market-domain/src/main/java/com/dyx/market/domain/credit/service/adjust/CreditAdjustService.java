@@ -79,6 +79,7 @@ public class CreditAdjustService implements ICreditAdjustService {
                 .creditAccountEntity(creditAccountEntity)
                 .creditOrderEntity(creditOrderEntity)
                 .taskEntity(taskEntity)
+                .grantCommand(tradeEntity.getGrantCommand())
                 .build();
 
         // 5. 保存积分交易订单
@@ -110,6 +111,9 @@ public class CreditAdjustService implements ICreditAdjustService {
         }
         if (TradeTypeVO.REVERSE.equals(tradeEntity.getTradeType()) && tradeEntity.getAmount().signum() >= 0) {
             throw new AppException(ResponseCode.ILLEGAL_PARAMETER.getCode(), "逆向积分交易金额必须为负数");
+        }
+        if (tradeEntity.getGrantCommand() != null && !TradeTypeVO.FORWARD.equals(tradeEntity.getTradeType())) {
+            throw new AppException(ResponseCode.ILLEGAL_PARAMETER.getCode(), "奖励操作仅支持正向授予");
         }
     }
 

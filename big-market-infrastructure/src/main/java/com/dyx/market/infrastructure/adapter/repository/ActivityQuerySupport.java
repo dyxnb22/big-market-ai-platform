@@ -28,6 +28,8 @@ public class ActivityQuerySupport {
     @Resource
     private IRaffleActivitySkuDao raffleActivitySkuDao;
     @Resource
+    private ActivitySkuStockCacheSupport activitySkuStockCacheSupport;
+    @Resource
     private IRaffleActivityCountDao raffleActivityCountDao;
     @Resource
     private IRaffleActivityOrderDao raffleActivityOrderDao;
@@ -45,12 +47,12 @@ public class ActivityQuerySupport {
     public ActivitySkuEntity queryActivitySku(Long sku) {
         RaffleActivitySku raffleActivitySku = raffleActivitySkuDao.queryActivitySku(sku);
         String cacheKey = Constants.RedisKey.ACTIVITY_SKU_STOCK_COUNT_KEY + sku;
-        Long cacheSkuStock = redisService.getAtomicLong(cacheKey);
-        if (null == cacheSkuStock) {
-            // Redis 键可能已被淘汰或尚未初始化，此时用数据库中的剩余库存恢复缓存。
-            redisService.setAtomicLong(cacheKey, raffleActivitySku.getStockCountSurplus());
-            cacheSkuStock = raffleActivitySku.getStockCountSurplus().longValue();
+        // RAtomicLong.get() returns zero for an absent key. Check existence separately,
+        // and initialize with SET NX so another request's decrement cannot be overwritten.
+        if (!redisService.isExists(cacheKey)) {
+            activitySkuStockCacheSupport.cacheActivitySkuStockCount(cacheKey, raffleActivitySku.getStockCountSurplus());
         }
+        Long cacheSkuStock = redisService.getAtomicLong(cacheKey);
         return ActivitySkuEntity.builder()
                 .sku(raffleActivitySku.getSku())
                 .activityId(raffleActivitySku.getActivityId())

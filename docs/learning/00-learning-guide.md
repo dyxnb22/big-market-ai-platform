@@ -1,51 +1,63 @@
-# 00 学习路径总览
+# 00 学习路径总纲
 
-> 文档索引与分阶段顺序见 [README.md](README.md)。就绪边界见 [`../LEARNING-FREEZE.md`](../LEARNING-FREEZE.md)；服务拓扑见 [`../MICROSERVICES.md`](../MICROSERVICES.md)。
+每个单元都按同一节奏进行：提出问题、追代码、观察结果、留下笔记。配套练习见 [20-hands-on-workbook.md](20-hands-on-workbook.md)。
 
-## 十步学习路径
+## 先分清证据边界
 
-1. **整体架构**：[`../MICROSERVICES.md`](../MICROSERVICES.md) + [03-architecture-overview.md](03-architecture-overview.md)。
-2. **请求链路**：网关 → auth / market / admin / chatbot；对照 [01-url-request-flows.md](01-url-request-flows.md) 与 `big-market-web`。
-3. **领域模型**：`big-market-domain/.../domain` 下 activity、strategy、award、credit、rebate、auth、task。
-4. **服务边界**：`pom.xml` + [04-module-or-service-boundaries.md](04-module-or-service-boundaries.md)（注意 market / message-job 扫描拆分）。
-5. **数据与任务**：先 [15-data-model.md](15-data-model.md)，再 [`../data-and-outbox.md`](../data-and-outbox.md)。
-6. **MQ / XXL-Job**：源码在 `big-market-trigger` 的 `listener`/`job`，**运行时只在 message-job**；Job 配置见 `big-market-message-job-service`；跳转表 [09-code-map.md](09-code-map.md)。
-7. **幂等与一致性**：SQL 唯一业务键 + repository 幂等；权威说明在 `data-and-outbox.md`。
-8. **降级与回滚**：[07-failure-degradation-and-resilience.md](07-failure-degradation-and-resilience.md)。
-9. **监控与排查**：[`../operations-checklist.md`](../operations-checklist.md)、[10-troubleshooting.md](10-troubleshooting.md)。
-10. **代码地图**：[09-code-map.md](09-code-map.md)。
+- **已验证：** 冻结基线实际运行过的构建、acceptance 和 E2E。
+- **代码能力：** 当前代码实现了某个 Job、状态或保护机制。
+- **未验证：** fresh 空卷、完整 secure overlay、生产 HA/容量等尚无对应证据的能力。
 
-运营查询（ERP）涉及 Canal/ES 时补 [17-canal-es-sync.md](17-canal-es-sync.md)。
+最新结论以 [`LEARNING-FREEZE`](../LEARNING-FREEZE.md) 为准。
 
-## 建议先打开的代码入口
+## 主线课程
 
-- `big-market-web/app.js`
-- `big-market-trigger/.../http/RaffleActivityController.java`
-- `big-market-domain/.../activity/application/RaffleApplicationService.java`
-- `big-market-message-job-service/.../config/DispatchCreditAwardTaskJob.java`
-- `big-market-admin-service/.../AdminConfigController.java`（含 `public/display`）
+| 单元 | 要回答的问题 | 阅读 | 动手与过关标准 |
+| --- | --- | --- | --- |
+| 0. 运行基线 | `reuse`、`fresh`、`secure` 分别证明什么？ | [16](16-local-setup.md)、[`LEARNING-FREEZE`](../LEARNING-FREEZE.md) | 记录环境、命令、结果和未执行项；不把 health 当业务验收 |
+| 1. 系统拓扑 | 8080～8086 分别是谁？调用边界在哪里？ | [03](03-architecture-overview.md)、[04](04-module-or-service-boundaries.md)、[08](08-technical-stack.md) | 凭记忆画拓扑；解释 trigger 源码在 market/message-job 中的运行归属 |
+| 2. 登录鉴权 | JWT 在哪里签发、校验和吊销？ | [01](01-url-request-flows.md) 登录部分、[05](05-authentication-and-authorization.md) | 完成 login → verify → logout → verify；说明内存吊销为何不能跨服务 |
+| 3. 抽奖主链路 | 额度、选奖、库存、中奖记录分别在哪一步发生？ | [01](01-url-request-flows.md) 抽奖部分、[02](02-business-flows-and-diagrams.md)、[09](09-code-map.md) | 画出 Controller → application → strategy → award → MQ；区分同步返回、发奖和入账 |
+| 4. 策略算法 | 责任链、规则树、概率表分别解决什么？ | [12](12-raffle-strategy-algorithm.md)、[13](13-ddd-and-design-patterns.md) | 画“候选奖 → 后置校验”流程；解释 O(1) 与 O(log n) 的取舍 |
+| 5. 数据与事务 | 配置、分片数据和 Outbox 存在哪里？ | [15](15-data-model.md)、[`data-and-outbox`](../data-and-outbox.md) | 沿 `award_order_id` 找中奖记录、发奖任务和积分流水；整理业务键目录 |
+| 6. 一致性 | 系统如何把重复调用收敛为一次业务效果？ | [06](06-high-concurrency-scenarios.md)、[07](07-failure-degradation-and-resilience.md) | 为积分奖或 Chat 扣退画状态机；标出 SUCCESS/REJECTED/UNKNOWN 和人工态 |
+| 7. 排障 | 抽中后积分没到账，应从哪里开始查？ | [10](10-troubleshooting.md)、[`operations-checklist`](../operations-checklist.md) | 按业务键写排障顺序；区分 task、award、credit task 与账户流水的证明范围 |
+| 8. 扩展链路 | 签到、兑换、Chat、配置、ES 如何复用主设计？ | [02](02-business-flows-and-diagrams.md)、可选 [17](17-canal-es-sync.md) | 用“入口→鉴权→编排→存储→补偿→结果”模板完成一条支线 |
+| 9. 设计取舍 | 为什么采用 Dubbo、Outbox、Redis 库存和分库分表？ | [11](11-key-design-decisions.md)、[13](13-ddd-and-design-patterns.md) | 每项写清选择、收益、代价和边界 |
+| 10. 项目表达 | 如何准确讲项目而不夸大？ | [18](18-resume-project-deep-dive.md)、[14](14-interview-qa.md)、[19](19-resume-code-walkthrough-and-interview.md) | 完成 30 秒、2 分钟和一条 5 分钟深挖；明确未验证范围 |
 
-## 本地完成标准
+## 静态阅读路线
 
-默认学习路径是否完成，以 `acceptance.sh` 动态证据为准（勿把“代码存在”当成“运行已证实”）：
-
-| 领域 | 验收项 |
-| --- | --- |
-| 构建 | `mvn clean package -DskipTests` 成功 |
-| 网关 | `/api/v1/auth/**`、`/admin/**`、`/chatbot/**`、`/raffle/**` 均经 gateway |
-| 鉴权 | 登录、校验、注销、JWT 过期与撤销可解释 |
-| 抽奖 | 兑换扣积分、策略决策、中奖记录、MQ/outbox、账户入账均核对 |
-| 积分 | 签到、兑换、Chatbot 扣退、奖品积分发放可解释 |
-| 返利 | 返利订单、task、MQ 消费、幂等可读 |
-| 任务 | task 重试、库存 Job、credit-award outbox 派发可解释 |
-| 前端 | 登录、抽奖、签到、兑换、Chatbot；展示配置与开关生效 |
-| 监控 | Actuator、Prometheus、Grafana、traceId、日志齐全 |
-| 回滚 | 网关降级、额度回滚、积分退款、任务重试有文档支撑 |
+不启动 Docker 也可以完成单元 1～6：
 
 ```bash
-mvn -B verify -DfailIfNoTests=false
-./scripts/acceptance.sh --reuse
-./scripts/smoke-security.sh
+rg '<module>' pom.xml
+rg '@(Get|Post|Request)Mapping' big-market-*/src/main/java
+rg 'executeDraw|performRaffle|saveUserAwardRecord' big-market-*/src/main/java
+rg '@RabbitListener|@XxlJob|outBusinessNo|awardOrderId|messageId' big-market-*/src/main/java
+./scripts/validate-microservices-runtime-safety.sh
 ```
 
-`validate-microservices-runtime-safety.sh` 只校验静态护栏，不能替代 Context、XXL 注册、业务表终态和浏览器测试。当前最终拓扑是 8080-8086 七个应用服务；reuse acceptance 已通过，fresh / secure 仍需单独验证，见 `LEARNING-FREEZE.md`。
+静态阅读不能替代 Context、运行时注册、数据库终态和浏览器验收。
+
+## 学习笔记模板
+
+```text
+问题：
+入口与鉴权：
+应用编排与领域规则：
+状态变化与异步边界：
+幂等键与重试者：
+最终成功的核对点：
+执行命令与结果：
+仍未验证的部分：
+```
+
+## 结课自测
+
+- [ ] 能默画七服务拓扑并标出同步、异步边界。
+- [ ] 能从 `draw_by_token` 追到最终积分流水。
+- [ ] 能解释责任链、规则树和概率表的不同职责。
+- [ ] 能用具体业务键解释幂等与有界重试。
+- [ ] 能区分静态校验、health、smoke、E2E 和 acceptance。
+- [ ] 能主动说明方案代价与项目边界。

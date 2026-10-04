@@ -37,11 +37,14 @@ public class RaffleDrawApplicationService {
                 ActivityDrawRequestEntity.builder()
                         .userId(request.getUserId())
                         .activityId(request.getActivityId())
+                        .requestId(request.getRequestId())
                         .build());
         return ActivityDrawResponseDTO.builder()
                 .awardId(result.getAwardId())
                 .awardTitle(result.getAwardTitle())
                 .awardIndex(result.getAwardIndex())
+                .orderId(result.getOrderId())
+                .rewardCredit(result.getRewardCredit())
                 .build();
     }
 

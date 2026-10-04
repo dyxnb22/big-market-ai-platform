@@ -1,0 +1,16 @@
+.git
+.env
+.env.*
+data
+logs
+node_modules
+**/node_modules
+dist
+target
+test-results
+playwright-report
+.idea
+.DS_Store
+**/__pycache__
+**/target/*
+!big-market-*/target/*.jar

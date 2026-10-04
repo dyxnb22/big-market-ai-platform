@@ -27,6 +27,11 @@ import static org.junit.Assert.assertSame;
 public class MessageJobServiceApplicationContextTest {
 
     static {
+        // New remote references use inert direct URLs in this offline bean-wiring test.
+        // Never subscribe to the developer's running Nacos or invoke these RPCs here.
+        for (String type : java.util.List.of("IAccountCreditService", "IAccountRewardGrantService",
+                "IMarketActivityPoolService", "IMarketRewardFulfillmentService", "IMarketTaskProgressService"))
+            System.setProperty("com.dyx.market.trigger.api." + type, "dubbo://127.0.0.1:1?lazy=true");
         java.io.File dubboCache = new java.io.File("target/dubbo-cache");
         dubboCache.mkdirs();
         System.setProperty("dubbo.registry.file", new java.io.File(dubboCache, "registry.properties").getAbsolutePath());
@@ -55,8 +60,17 @@ public class MessageJobServiceApplicationContextTest {
     @Autowired
     private IChatCreditSessionRepository chatCreditSessionRepository;
 
+    @Autowired private com.dyx.market.domain.award.adapter.port.IBudgetAwardFulfillmentPort poolAwards;
+    @Autowired private com.dyx.market.message.job.reward.ActivityPoolReconcileJob poolRecovery;
+    @Autowired private com.dyx.market.message.job.reward.TaskProgressConsumer taskProgressConsumer;
+    @Autowired private com.dyx.market.message.job.config.RabbitMQDlqConfig dlqConfig;
+
     @Test
     public void contextLoads_requiredBeansPresent() {
+        assertNotNull(poolAwards);
+        assertNotNull(poolRecovery);
+        assertNotNull(taskProgressConsumer);
+        assertNotNull(dlqConfig.taskProgressDlqBinding());
         assertNotNull(chatCreditApplicationService);
         assertNotNull(accountReadAdapter);
         assertSame(messageJobLocalAccountReadAdapter, accountReadAdapter);

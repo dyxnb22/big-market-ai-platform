@@ -44,13 +44,14 @@ public class ActivityQuotaLedgerSupportTest {
     private ActivityQuotaLedgerSupport support;
 
     @Test
-    public void rollbackWithoutRemoteLedgerIsIdempotentSuccessAndDoesNotRestoreQuota() {
+    public void rollbackBeforeDecrementPersistsOriginalFenceWithoutRestoringQuota() {
         executeTransactionCallback();
         when(raffleQuotaDecrementLedgerDao.queryByKey(any(RaffleQuotaDecrementLedger.class)))
-                .thenReturn(null);
+                .thenReturn(RaffleQuotaDecrementLedger.builder().status("rolled_back").build());
 
         assertTrue(support.rollbackQuotaWithLedger("u1", 100401L, "draw-not-applied"));
 
+        verify(raffleQuotaDecrementLedgerDao).insertRollbackTombstone(any());
         verify(raffleQuotaDecrementLedgerDao, never()).updateStatusToRolledBack(any());
         verifyNoInteractions(raffleActivityAccountDao, raffleActivityAccountMonthDao,
                 raffleActivityAccountDayDao);

@@ -10,6 +10,9 @@ import com.dyx.market.domain.activity.model.entity.UserRaffleOrderEntity;
  */
 public interface IRaffleActivityPartakeService {
 
+    /** Published-pool admission owns this immutable ID; callers must fence execution before calling. */
+    void createAcceptedOrder(UserRaffleOrderEntity order);
+
     /**
      * 创建抽奖单；用户参与抽奖活动，扣减活动账户库存，产生抽奖单。如存在未被使用的抽奖单则直接返回已存在的抽奖单。
      *

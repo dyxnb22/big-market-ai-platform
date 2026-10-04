@@ -2,6 +2,8 @@ package com.dyx.market.infrastructure.adapter.repository;
 
 import com.dyx.market.domain.award.model.valobj.AccountStatusVO;
 import com.dyx.market.domain.credit.adapter.port.ICreditTradeTaskOutboxPort;
+import com.dyx.market.domain.credit.adapter.port.ICreditGrantOperationPort;
+import com.dyx.market.domain.credit.model.entity.CreditGrantCommand;
 import com.dyx.market.domain.credit.model.aggregate.TradeAggregate;
 import com.dyx.market.domain.credit.model.entity.CreditAccountEntity;
 import com.dyx.market.domain.credit.model.entity.CreditOrderEntity;
@@ -47,6 +49,8 @@ public class CreditRepository implements ICreditRepository {
     @Resource
     private ICreditTradeTaskOutboxPort creditTradeTaskOutboxPort;
     @Resource
+    private ICreditGrantOperationPort creditGrantOperationPort;
+    @Resource
     private IDBRouterStrategy dbRouter;
     @Resource
     private TransactionTemplate transactionTemplate;
@@ -67,6 +71,7 @@ public class CreditRepository implements ICreditRepository {
         CreditAccountEntity creditAccountEntity = tradeAggregate.getCreditAccountEntity();
         CreditOrderEntity creditOrderEntity = tradeAggregate.getCreditOrderEntity();
         TaskEntity taskEntity = tradeAggregate.getTaskEntity();
+        CreditGrantCommand grantCommand = tradeAggregate.getGrantCommand();
 
         // 积分账户
         UserCreditAccount userCreditAccountReq = new UserCreditAccount();
@@ -90,8 +95,12 @@ public class CreditRepository implements ICreditRepository {
             lock.lock();
             dbRouter.doRouter(userId);
             // 编程式事务
-            transactionTemplate.execute(status -> {
+            Integer applied = transactionTemplate.execute(status -> {
                 try {
+                    if (grantCommand != null) {
+                        creditGrantOperationPort.begin(userId, grantCommand,
+                                creditOrderEntity.getOutBusinessNo(), creditOrderEntity.getTradeAmount());
+                    }
                     // 1. 保存账户积分
                     UserCreditAccount userCreditAccount = userCreditAccountDao.queryUserCreditAccount(userCreditAccountReq);
                     if (null == userCreditAccount) {
@@ -102,13 +111,26 @@ public class CreditRepository implements ICreditRepository {
                         userCreditAccountDao.insert(userCreditAccountReq);
                     } else {
                         if (!AccountStatusVO.open.getCode().equals(userCreditAccount.getAccountStatus())) {
+                            if (grantCommand != null) {
+                                creditGrantOperationPort.reject(userId, grantCommand,
+                                        ResponseCode.UN_ERROR.getCode(), "积分账户已冻结，本次奖励未授予");
+                                return 0;
+                            }
                             status.setRollbackOnly();
                             throw new AppException(ResponseCode.UN_ERROR.getCode(), "积分账户已冻结");
                         }
                         BigDecimal availableAmount = userCreditAccountReq.getAvailableAmount();
                         if (availableAmount.compareTo(BigDecimal.ZERO) >= 0) {
-                            int addCount = userCreditAccountDao.updateAddAmount(userCreditAccountReq);
+                            int addCount = grantCommand != null && grantCommand.getEligibleHoldingBelow() != null
+                                    ? creditGrantOperationPort.grantEligible(userId, availableAmount,
+                                        grantCommand.getEligibleHoldingBelow())
+                                    : userCreditAccountDao.updateAddAmount(userCreditAccountReq);
                             if (addCount != 1) {
+                                if (grantCommand != null) {
+                                    creditGrantOperationPort.reject(userId, grantCommand,
+                                            ResponseCode.ILLEGAL_PARAMETER.getCode(), "当前余额不符合奖励领取条件");
+                                    return 0;
+                                }
                                 status.setRollbackOnly();
                                 throw new AppException(ResponseCode.UN_ERROR.getCode(), "积分账户状态已变更");
                             }
@@ -124,6 +146,9 @@ public class CreditRepository implements ICreditRepository {
                     userCreditOrderDao.insert(userCreditOrderReq);
                     // 3. 写入任务
                     creditTradeTaskOutboxPort.insert(taskEntity);
+                    if (grantCommand != null) {
+                        creditGrantOperationPort.succeed(userId, grantCommand, creditOrderEntity.getOrderId());
+                    }
                 } catch (DuplicateKeyException e) {
                     status.setRollbackOnly();
                     log.warn("调整账户积分额度唯一索引冲突，幂等返回 userId:{} orderId:{} outBusinessNo:{}", userId, creditOrderEntity.getOrderId(), creditOrderEntity.getOutBusinessNo());
@@ -135,6 +160,10 @@ public class CreditRepository implements ICreditRepository {
                 }
                 return 1;
             });
+            if (applied == null || applied == 0) {
+                // 条件拒绝凭据已经提交；不返回一个未产生的订单号，也不发布交易消息。
+                throw new AppException(ResponseCode.ILLEGAL_PARAMETER.getCode(), "本次奖励未授予，请查询原操作凭据");
+            }
         } finally {
             dbRouter.clear();
             if (lock.isLocked() && lock.isHeldByCurrentThread()) {
@@ -142,6 +171,12 @@ public class CreditRepository implements ICreditRepository {
             }
         }
 
+        // A typed asset finish may own an outer user-local transaction. Its
+        // credit order and Outbox join that transaction; the job publishes only
+        // after commit, never while the reservation receipt is still uncommitted.
+        if (org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive()) {
+            return;
+        }
         try {
             // 发送消息【在事务外执行，如果失败还有任务补偿】
             eventPublisher.publish(taskEntity.getTopic(), taskEntity.getMessage());

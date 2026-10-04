@@ -27,6 +27,8 @@
         <module>big-market-market-service</module>
         <module>big-market-message-job-service</module>
         <module>big-market-account-service</module>
+        <!-- Explicit CLI only; never launched as an application service. -->
+        <module>big-market-migration-runner</module>
     </modules>
 
     <properties>
@@ -38,6 +40,7 @@
         <mybatis-spring-boot.version>3.0.5</mybatis-spring-boot.version>
         <dubbo.version>3.3.6</dubbo.version>
         <redisson.version>3.45.1</redisson.version>
+        <bouncycastle.version>1.84</bouncycastle.version>
     </properties>
 
     <developers>
@@ -146,6 +149,11 @@
                 <groupId>org.apache.dubbo</groupId>
                 <artifactId>dubbo-spring-boot-starter</artifactId>
                 <version>${dubbo.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.bouncycastle</groupId>
+                <artifactId>bcprov-jdk18on</artifactId>
+                <version>${bouncycastle.version}</version>
             </dependency>
             <dependency>
                 <groupId>com.alibaba.nacos</groupId>

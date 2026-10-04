@@ -1,5 +1,5 @@
 /**
- * 用户端主应用：登录门禁、转盘抽奖、签到兑换、AI 对话、用户中心。
+ * 用户端主应用：登录门禁、工作台数据、转盘抽奖、签到兑换和 AI 对话。
  * 依赖：config.js → api-client.js；鉴权 Token 仅存 sessionStorage（CONFIG.AUTH_KEY）。
  */
 var auth = readAuth();
@@ -85,8 +85,6 @@ function initApp() {
     closeDrawerBtn:  qs("#closeDrawerBtn"),
     lotteryDrawer:   qs("#lotteryDrawer"),
     userCenterBtn:   qs("#userCenterBtn"),
-    userCenterDrawr: qs("#userCenterDrawer"),
-    closeUcBtn:      qs("#closeUserCenterBtn"),
     drawerOverlay:   qs("#drawerOverlay"),
     contextMenu:     qs("#contextMenu"),
     renameDialog:    qs("#renameDialog"),
@@ -110,47 +108,72 @@ function initApp() {
     activityCopy:    qs("#activityCopy"),
     drawHistoryList: qs("#drawHistoryList"),
     creditLedgerList: qs("#creditLedgerList"),
+    usageBillList:   qs("#usageBillList"),
+    rewardTaskList:  qs("#rewardTaskList"),
+    signHistoryList: qs("#signHistoryList"),
     composer:        qs("#chatForm"),
     composerDisabledMsg: null
   };
 
   function qs(sel) { return document.querySelector(sel); }
-  var creditMobile = null; // 移动端顶栏已移除。
-
   var chatState = readJson(CHAT_KEY, defaultChats());
   var awards = [];
   var rotation = 0;
   var loadCampaignSeq = 0;
   var ctxTargetId = null;
   var signedToday = false;
+  var signState = null;
+  var signPollTimer = null;
   var chatbotEnabled = true;
   var activityDisplayReady = true;
   var metricsLoading = true;
   var pendingAssistant = false;
+  var drawing = false;
+  var signInSubmitting = false;
+  var exchangeSubmitting = false;
+  var ledgerGeneration = 0;
+  var drawHistoryGeneration = 0;
+  var creditBalanceKnown = false;
+  var workspaceReady = false;
+  var workspace = ConsoleUI.mount({
+    onNavigate: refreshWorkspace,
+    onPricing: function(quote) { chatbotEnabled = quote.available; applyChatbotGate(); }
+  });
+  var accountSettings = AccountSettings.mount({onIdentity: function(identity) {
+    d.userNameBadge.textContent = d.userName.textContent = identity.loginName;
+    d.userIdDisplay.textContent = "用户 ID：" + identity.userId;
+    d.userAvatar.textContent = identity.loginName[0].toUpperCase();
+    qs("#toolbarAvatar").textContent = d.userAvatar.textContent;
+    qs("#overviewUserName").textContent = identity.loginName;
+  }});
+  var usageBills = UsageBills.mount(d.usageBillList);
+  var activityPools = ActivityPools.mount(qs("#activityPoolList"), {onChange: function() { loadCampaign().catch(function() {}); renderCreditLedger(); }});
+  var rewardTasks = RewardTasks.mount(d.rewardTaskList, {
+    isVisible: isActivitiesOpen,
+    onDelivered: function() { loadCampaign().catch(function() {}); renderCreditLedger(); }
+  });
+  var signHistory = SignInHistory.mount(d.signHistoryList, function() {
+    loadCampaign().catch(function() {});
+    renderCreditLedger();
+  });
 
   function isRandomCreditAward(title) {
     return title && String(title).indexOf("随机积分") >= 0;
   }
 
-  function currentCreditBalance() {
-    var v = parseFloat(d.creditMetric && d.creditMetric.textContent);
-    if (!isNaN(v) && !isMetricPlaceholder(d.creditMetric.textContent)) return v;
-    v = parseFloat(d.ucCredit && d.ucCredit.textContent);
-    return isNaN(v) ? 0 : v;
+  function mirror(selector, value) {
+    document.querySelectorAll(selector).forEach(function(el) { el.textContent = value; });
   }
 
-  function pollRandomCreditGain(beforeBalance, attempts, onDone) {
-    if (attempts <= 0) { onDone(null); return; }
-    apiRequest("/raffle/activity/query_user_credit_account_by_token", {
-      method: "POST", body: "{}"
-    }).then(function(r) {
-      var after = parseFloat(r.data);
-      if (!isNaN(after) && after > beforeBalance + 0.001) {
-        onDone(Math.round((after - beforeBalance) * 10) / 10);
-      } else {
-        setTimeout(function() { pollRandomCreditGain(beforeBalance, attempts - 1, onDone); }, 600);
-      }
-    }).catch(function() { onDone(null); });
+  function showCreditBalance(value) {
+    creditBalanceKnown = value !== null && value !== undefined && String(value).trim() !== ""
+      && Number.isFinite(Number(value));
+    var text = creditBalanceKnown ? String(value) : "—";
+    d.creditMetric.textContent = d.ucCredit.textContent = text;
+    d.creditDisplay.textContent = "积分: " + text;
+    mirror("[data-credit-balance]", text);
+    mirror("[data-balance-status]", creditBalanceKnown ? "已核实当前余额" : "余额暂时无法确认，请刷新重试");
+    updateExchangeBtn();
   }
 
   function postJson(path, extra) {
@@ -158,59 +181,89 @@ function initApp() {
   }
 
   function formatTime(ts) {
-    try { return new Date(ts).toLocaleString(); } catch (e) { return ""; }
+    if (ts == null) return "时间待确认";
+    var date = new Date(ts);
+    return isNaN(date.getTime()) ? "时间待确认" : date.toLocaleString();
   }
 
   // ---- 服务端历史记录（抽奖记录 / 积分流水均来自服务端持久化数据）----
-  var AWARD_STATE_LABEL = { create: "发放中", completed: "已到账", complete: "已到账", fail: "发放失败" };
+  // completed 只证明发放已被持久接管，不单独证明账户到账。
+  var AWARD_STATE_LABEL = { create: "发放中", completed: "发放已接管", complete: "发放已接管", fail: "发放失败" };
 
-  function isUserCenterOpen() {
-    return d.userCenterDrawr && d.userCenterDrawr.classList.contains("open");
+  function isActivitiesOpen() {
+    return workspace.activePage() === "activities";
   }
 
-  /** 抽奖/签到/兑换/聊天之后调用；仅在用户中心打开时刷新，避免多余请求。 */
+  /** 业务操作后只刷新正在显示的记录；不重新创建任何参与／领取请求。 */
   function refreshHistoriesIfVisible() {
-    if (isUserCenterOpen()) renderHistories();
+    var page = workspace.activePage();
+    if (page === "activities") renderActivityHistories();
+    else if (page === "wallet") renderCreditLedger();
+    else if (page === "usage") usageBills.refresh();
   }
 
-  function renderHistories() {
+  function renderActivityHistories() {
     renderDrawHistory();
-    renderCreditLedger();
+    activityPools.refresh();
+    rewardTasks.refresh();
+    signHistory.refresh();
+  }
+
+  function refreshWorkspace(page, initial) {
+    if (!initial) closeAll();
+    if (workspaceReady && ["overview", "activities", "wallet"].indexOf(page) >= 0) loadCampaign();
+    if (workspaceReady && ["overview", "chat", "usage", "settings"].indexOf(page) >= 0) workspace.refreshPricing();
+    if (page === "activities") renderActivityHistories();
+    if (page === "wallet") { loadExchangeSku(); renderCreditLedger(); }
+    if (page === "usage") usageBills.refresh();
+    if (page === "settings") accountSettings.refresh();
   }
 
   function renderDrawHistory() {
     if (!d.drawHistoryList) return;
+    var generation = ++drawHistoryGeneration;
+    d.drawHistoryList.innerHTML = '<p class="history-empty">正在查询抽奖记录…</p>';
     postJson("/raffle/activity/query_user_award_record_by_token").then(function(r) {
+      if (generation !== drawHistoryGeneration) return;
       var list = r.data || [];
       d.drawHistoryList.innerHTML = list.length
         ? list.map(function(item) {
             var stateKey = String(item.awardState || "").toLowerCase();
-            var stateLabel = AWARD_STATE_LABEL[stateKey] || item.awardState || "";
-            var stateClass = stateKey === "fail" ? "state-fail" : (stateKey === "create" ? "state-pending" : "state-done");
+            var stateLabel = AWARD_STATE_LABEL[stateKey] || "状态待确认";
+            var stateClass = stateKey === "fail" ? "state-fail" : "state-pending";
             return '<div class="history-item"><strong>' + esc(item.awardTitle || "奖品") +
               (stateLabel ? ' <span class="history-state ' + stateClass + '">' + esc(stateLabel) + '</span>' : '') +
               '</strong><span>' + esc(formatTime(item.awardTime)) + '</span></div>';
           }).join("")
         : '<p class="history-empty">暂无记录</p>';
     }).catch(function() {
+      if (generation !== drawHistoryGeneration) return;
       d.drawHistoryList.innerHTML = '<p class="history-empty">加载失败，请稍后重试</p>';
     });
   }
 
   function renderCreditLedger() {
     if (!d.creditLedgerList) return;
+    var generation = ++ledgerGeneration;
+    d.creditLedgerList.innerHTML = '<p class="history-empty">正在查询账户流水…</p>';
     postJson("/raffle/activity/query_user_credit_order_by_token").then(function(r) {
+      if (generation !== ledgerGeneration) return;
       var list = r.data || [];
-      d.creditLedgerList.innerHTML = list.length
-        ? list.map(function(item) {
+      var rows = list.map(function(item) {
             var reverse = item.tradeType === "reverse";
-            var amount = Math.abs(Number(item.tradeAmount) || 0);
-            return '<div class="history-item"><strong class="' + (reverse ? "ledger-out" : "ledger-in") + '">' +
-              (reverse ? "-" : "+") + amount + ' 积分</strong>' +
-              '<span>' + esc(item.tradeName || "") + ' · ' + esc(formatTime(item.createTime)) + '</span></div>';
-          }).join("")
-        : '<p class="history-empty">暂无记录</p>';
+            var knownDirection = reverse || item.tradeType === "forward";
+            var knownAmount = item.tradeAmount !== null && item.tradeAmount !== undefined && Number.isFinite(Number(item.tradeAmount));
+            var amount = knownDirection && knownAmount ? (reverse ? "-" : "+") + Math.abs(Number(item.tradeAmount)) + " 积分" : "待确认";
+            return '<tr class="history-item"><td><span class="table-primary">' + esc(item.tradeName || "积分变动") +
+              '</span><span class="table-secondary">' + esc(item.orderId || "订单号待确认") + '</span></td><td>' +
+              (knownDirection ? (reverse ? "支出" : "收入") : "方向待确认") + '</td><td class="numeric ' +
+              (knownDirection && knownAmount ? (reverse ? "ledger-out" : "ledger-in") : "") + '">' + esc(amount) +
+              '</td><td>' + esc(formatTime(item.createTime)) + '</td></tr>';
+          }).join("");
+      d.creditLedgerList.innerHTML = '<div class="data-table-wrap" role="region" aria-label="积分流水表，可横向滚动" tabindex="0"><table class="data-table ledger-table"><thead><tr><th scope="col">交易与订单</th><th scope="col">方向</th><th scope="col">积分变动</th><th scope="col">时间</th></tr></thead><tbody>' +
+        (rows || '<tr><td colspan="4" class="table-empty">暂无积分流水，参与活动后可在这里查看记录。</td></tr>') + '</tbody></table></div>';
     }).catch(function() {
+      if (generation !== ledgerGeneration) return;
       d.creditLedgerList.innerHTML = '<p class="history-empty">加载失败，请稍后重试</p>';
     });
   }
@@ -219,7 +272,7 @@ function initApp() {
   function applyActivityGate(state) {
     var preparing = state !== "active" && state !== "online";
     if (d.drawBtn) {
-      d.drawBtn.disabled = preparing || !activityDisplayReady;
+      d.drawBtn.disabled = drawing || preparing || !activityDisplayReady || metricsLoading || !awards.length;
     }
     if (preparing && d.drawResult && !d.drawResult.textContent.startsWith("恭喜")) {
       d.drawResult.textContent = "活动准备中，请稍后再试";
@@ -236,7 +289,7 @@ function initApp() {
       d.msgInput.disabled = disabled;
       d.msgInput.placeholder = disabled ? "AI 对话已在管理端关闭" : "给 AI 发送消息...";
     }
-    if (d.sendBtn) d.sendBtn.disabled = disabled;
+    if (d.sendBtn) d.sendBtn.disabled = disabled || pendingAssistant;
     if (d.chatForm) d.chatForm.classList.toggle("disabled-hint", disabled);
     var hint = d.chatForm && d.chatForm.querySelector(".composer-disabled-msg");
     if (disabled) {
@@ -270,7 +323,7 @@ function initApp() {
   function isMetricPlaceholder(text) {
     if (text == null) return true;
     var t = String(text).trim();
-    return t === "" || t === "-" || t === "加载中" || t === "加载中...";
+    return t === "" || t === "-" || t === "—" || t === "加载中" || t === "加载中...";
   }
 
   function setMetricsLoading(loading) {
@@ -302,6 +355,7 @@ function initApp() {
         var data = r.data;
         if (d.activityLabel) {
           d.activityLabel.textContent = data.title || ("活动 " + CONFIG.ACTIVITY_ID);
+          mirror("[data-activity-title]", d.activityLabel.textContent);
         }
         if (d.activityCopy) {
           d.activityCopy.textContent = data.copy || "";
@@ -310,10 +364,13 @@ function initApp() {
         chatbotEnabled = data.chatbotEnabled !== false;
         applyChatbotGate();
         activityDisplayReady = data.state === "online" || data.state === "active";
+        mirror("[data-activity-status]", activityDisplayReady ? "活动开放中" : "活动准备中");
         applyActivityGate(data.state);
       })
       .catch(function() {
         if (d.activityLabel) d.activityLabel.textContent = "活动 " + CONFIG.ACTIVITY_ID;
+        mirror("[data-activity-title]", "活动 " + CONFIG.ACTIVITY_ID);
+        mirror("[data-activity-status]", "活动展示暂时无法查询");
       });
   }
 
@@ -358,6 +415,9 @@ function initApp() {
   d.userName.textContent = auth.userId || "用户";
   d.userIdDisplay.textContent = "ID: " + (auth.userId || "-");
   d.userAvatar.textContent = (auth.userId || "?")[0].toUpperCase();
+  qs("#toolbarAvatar").textContent = d.userAvatar.textContent;
+  qs("#overviewUserName").textContent = auth.userId || "用户";
+  accountSettings.refresh();
 
   // ---- 退出登录 ----
   function logout() {
@@ -373,8 +433,9 @@ function initApp() {
 
   // ---- 转盘 / 活动 / 抽奖 ----
   function renderWheel() {
+    if (!awards.length) { d.wheel.replaceChildren(); return; }
     var seg = 360 / awards.length;
-    var colors = ["#f97316","#14b8a6","#3b82f6","#facc15","#a855f7","#22c55e","#ef4444","#06b6d4"];
+    var colors = ["#5674a9", "#416888", "#527f84", "#7b73a1", "#48608f", "#52769c", "#637aa4", "#467982"];
     var grad = awards.map(function(a,i) { return colors[i%colors.length]+" "+(i*seg)+"deg "+((i+1)*seg)+"deg"; }).join(", ");
     d.wheel.style.background = "conic-gradient(" + grad + ")";
     d.wheel.innerHTML = "";
@@ -405,125 +466,105 @@ function initApp() {
   function loadCampaign() {
     var seq = ++loadCampaignSeq;
     setMetricsLoading(true);
+    var errors = [];
     var proms = [];
 
-    // 用户活动账户。
     proms.push(
       apiRequest("/raffle/activity/query_user_activity_account_by_token", {
-        method:"POST", body: JSON.stringify({activityId: CONFIG.ACTIVITY_ID})
+        method: "POST", body: JSON.stringify({activityId: CONFIG.ACTIVITY_ID})
       }).then(function(r) {
         if (seq !== loadCampaignSeq) return;
-        setConnStatus(true);
-        d.surplusMetric.textContent = r.data?.totalCountSurplus ?? 0;
-        d.dayMetric.textContent = r.data?.dayCountSurplus ?? 0;
-        d.ucSurplus.textContent = r.data?.totalCountSurplus ?? 0;
+        var total = r.data?.totalCountSurplus, day = r.data?.dayCountSurplus;
+        if (total == null || day == null || !Number.isFinite(Number(total)) || !Number.isFinite(Number(day))) {
+          throw new Error("活动配额暂时无法确认");
+        }
+        d.surplusMetric.textContent = d.ucSurplus.textContent = total;
+        d.dayMetric.textContent = day;
+        mirror("[data-day-surplus]", d.dayMetric.textContent);
         if (!d.drawResult.textContent.startsWith("恭喜")) {
-          d.drawResult.textContent = (Number(r.data?.totalCountSurplus||0)>0)
+          d.drawResult.textContent = Number(r.data?.totalCountSurplus || 0) > 0
             ? "准备好了，点击 GO 开始抽奖" : "暂无可用抽奖次数";
         }
-      }).catch(function() { setConnStatus(false, "加载数据失败"); })
-    );
-
-    // 用户积分账户。
-    proms.push(
-      apiRequest("/raffle/activity/query_user_credit_account_by_token", {method:"POST", body: "{}"}).then(function(r) {
+      }).catch(function() {
         if (seq !== loadCampaignSeq) return;
-        setConnStatus(true);
-        d.creditMetric.textContent = r.data ?? 0;
-        d.ucCredit.textContent = r.data ?? 0;
-        d.creditDisplay.textContent = "积分: " + (r.data ?? 0);
-        if (creditMobile) creditMobile.textContent = "积分: " + (r.data ?? 0);
-      }).catch(function() { setConnStatus(false, "加载积分失败"); })
-    );
-
-    // 签到状态。
-    proms.push(
-      apiRequest("/raffle/activity/is_calendar_sign_rebate_by_token", {method:"POST", body: "{}"}).then(function(r) {
-        if (seq !== loadCampaignSeq) return;
-        setConnStatus(true);
-        if (r.data === true) {
-          signedToday = true;
-          if (d.signInBtn) { d.signInBtn.textContent = "今日已签到"; d.signInBtn.classList.add("done"); }
-          if (d.ucSignInBtn) { d.ucSignInBtn.textContent = "今日已签到"; d.ucSignInBtn.classList.add("done"); }
-          if (d.ucSigned) d.ucSigned.textContent = "是";
-          if (d.signInStatus) d.signInStatus.textContent = "今日已完成签到";
-        } else {
-          signedToday = false;
-          if (d.signInBtn) { d.signInBtn.textContent = "每日签到"; d.signInBtn.classList.remove("done"); }
-          if (d.ucSignInBtn) { d.ucSignInBtn.textContent = "每日签到 +10 积分"; d.ucSignInBtn.classList.remove("done"); }
-          if (d.ucSigned) d.ucSigned.textContent = "否";
-          if (d.signInStatus) d.signInStatus.textContent = "";
-        }
-      }).catch(function(e) {
-        if (e.raw && e.raw.data === false) {
-          signedToday = false;
-          if (d.signInBtn) { d.signInBtn.textContent = "每日签到"; d.signInBtn.classList.remove("done"); }
-          if (d.ucSignInBtn) { d.ucSignInBtn.textContent = "每日签到 +10 积分"; d.ucSignInBtn.classList.remove("done"); }
-          if (d.ucSigned) d.ucSigned.textContent = "否";
-          if (d.signInStatus) d.signInStatus.textContent = "";
-          return;
-        }
-        setConnStatus(false, "加载签到状态失败");
+        d.surplusMetric.textContent = d.dayMetric.textContent = d.ucSurplus.textContent = "—";
+        mirror("[data-day-surplus]", "—");
+        errors.push("活动配额查询失败");
       })
     );
-
-    // 奖品列表。
+    proms.push(
+      apiRequest("/raffle/activity/query_user_credit_account_by_token", {method: "POST", body: "{}"}).then(function(r) {
+        if (seq !== loadCampaignSeq) return;
+        showCreditBalance(r.data);
+        if (!creditBalanceKnown) errors.push("积分余额待确认");
+      }).catch(function() {
+        if (seq !== loadCampaignSeq) return;
+        showCreditBalance(null);
+        errors.push("加载积分失败");
+      })
+    );
+    proms.push(
+      apiRequest("/rewards/sign-in").then(function(r) {
+        if (seq !== loadCampaignSeq) return;
+        if (!r.data || typeof r.data.signedToday !== "boolean" || !r.data.rewardState) throw new Error("签到状态暂时无法查询");
+        applySignStatus(r.data);
+      }).catch(function(e) {
+        if (seq !== loadCampaignSeq) return;
+        if (d.signInStatus) d.signInStatus.textContent = e.message || "签到状态暂时无法查询";
+        mirror("[data-sign-status]", "待确认");
+        mirror("[data-sign-message]", e.message || "签到状态暂时无法查询，请刷新重试");
+        d.ucSigned.textContent = "待确认";
+        [d.signInBtn, d.ucSignInBtn].forEach(function(btn) { btn.disabled = true; btn.textContent = "签到状态待确认"; });
+        errors.push("签到状态查询失败");
+      })
+    );
     proms.push(
       apiRequest("/raffle/strategy/query_raffle_award_list_by_token", {
-        method:"POST", body: JSON.stringify({activityId: CONFIG.ACTIVITY_ID})
+        method: "POST", body: JSON.stringify({activityId: CONFIG.ACTIVITY_ID})
       }).then(function(r) {
         if (seq !== loadCampaignSeq) return;
-        setConnStatus(true);
-        if (r.data?.length) { awards = r.data; renderWheel(); }
-      }).catch(function() { setConnStatus(false, "加载奖品列表失败"); })
+        awards = r.data || [];
+        renderWheel();
+      }).catch(function() { if (seq === loadCampaignSeq) errors.push("加载奖品列表失败"); })
     );
-
     return Promise.all(proms).finally(function() {
-      if (seq === loadCampaignSeq) setMetricsLoading(false);
+      if (seq !== loadCampaignSeq) return;
+      setMetricsLoading(false);
+      setConnStatus(errors.length === 0, errors.length ? errors.join("；") : "已连接");
+      applyActivityGate(activityDisplayReady ? "active" : "offline");
       updateExchangeBtn();
     });
   }
 
-  // ---- 抽奖（随机积分奖需轮询余额变化以展示实际到账） ----
+  // 中奖与到账分开展示，不能用同时发生的余额差推断单笔奖励金额。
   function draw() {
-    if (!activityDisplayReady) {
-      toast("活动准备中，请稍后再试");
+    if (drawing) return;
+    if (!activityDisplayReady || metricsLoading || !awards.length) {
+      toast("活动数据尚未就绪，请稍后再试");
       return;
     }
+    drawing = true;
     busy(d.drawBtn, true);
-    if (d.drawBtn) d.drawBtn.textContent = "抽奖中...";
-    var creditBefore = currentCreditBalance();
+    d.drawBtn.textContent = "抽奖中...";
     apiRequest("/raffle/activity/draw_by_token", {
-      method:"POST", body: JSON.stringify({activityId: CONFIG.ACTIVITY_ID})
+      method: "POST", body: JSON.stringify({activityId: CONFIG.ACTIVITY_ID})
     }).then(function(r) {
       var title = r.data?.awardTitle || "奖品";
-      var idx = Math.max(0, awards.findIndex(function(a){return a.awardId===r.data?.awardId;}));
+      var idx = Math.max(0, awards.findIndex(function(a) { return a.awardId === r.data?.awardId; }));
       var seg = 360 / awards.length;
-      rotation = (rotation + 1440 + (360 - idx*seg - seg/2)) % 5760;
-      if (d.wheel) d.wheel.style.transform = "rotate("+rotation+"deg)";
-      var pendingTitle = isRandomCreditAward(title) ? "随机积分（发放中…）" : title;
-      if (d.drawResult) d.drawResult.textContent = "恭喜获得：" + pendingTitle;
+      rotation = (rotation + 1440 + (360 - idx * seg - seg / 2)) % 5760;
+      d.wheel.style.transform = "rotate(" + rotation + "deg)";
+      var displayTitle = isRandomCreditAward(title) ? title + "（到账状态请查看钱包流水）" : title;
+      d.drawResult.textContent = "恭喜获得：" + displayTitle;
       refreshHistoriesIfVisible();
-
-      function finishDraw(displayTitle) {
-        if (d.drawResult) d.drawResult.textContent = "恭喜获得：" + displayTitle;
-        refreshHistoriesIfVisible();
-        addMsg("assistant", "抽奖完成，你获得了：" + displayTitle);
-      }
-
-      if (isRandomCreditAward(title)) {
-        pollRandomCreditGain(creditBefore, 12, function(gain) {
-          var displayTitle = gain != null ? ("随机积分 +" + gain) : title;
-          finishDraw(displayTitle);
-          loadCampaign().catch(function(){});
-        });
-      } else {
-        finishDraw(title);
-        setTimeout(function(){ loadCampaign().catch(function(){}); }, 1200);
-      }
-    }).catch(function(e) {
-      toast(e.message);
-    }).finally(function() { busy(d.drawBtn, false); if (d.drawBtn) d.drawBtn.textContent = "GO"; });
+      setTimeout(function() { loadCampaign(); }, 1200);
+    }).catch(function(e) { toast(e.message); })
+      .finally(function() {
+        drawing = false;
+        busy(d.drawBtn, false);
+        applyActivityGate(activityDisplayReady ? "active" : "offline");
+        d.drawBtn.textContent = "GO";
+      });
   }
 
   function requestSignIn(retry) {
@@ -538,28 +579,76 @@ function initApp() {
   }
 
   // ---- 签到 ----
+  function applySignStatus(data) {
+    signState = data;
+    signedToday = data.signedToday === true;
+    var state = data.rewardState || (signedToday ? "legacy_recorded" : "available");
+    var pending = ["prepared", "dispatching", "legacy_pending", "legacy_recorded"].indexOf(state) >= 0;
+    var label = signedToday ? (pending ? "查询签到到账" : "今日已签到") : "每日签到";
+    if (!signedToday && pending) label = "继续确认签到";
+    if (state === "declined") label = "重新申请签到";
+    if (state === "ineligible") label = "积分达到签到门槛";
+    if (state === "paused" || state === "unavailable") label = "签到暂未开放";
+    if (state === "available" && data.rewardMinCredit !== null && data.rewardMinCredit !== undefined) {
+      label = "签到 +" + data.rewardMinCredit + (data.rewardMaxCredit !== data.rewardMinCredit ? "–" + data.rewardMaxCredit : "") + " 积分";
+    }
+    [d.signInBtn, d.ucSignInBtn].forEach(function(btn) {
+      if (!btn) return;
+      btn.textContent = label;
+      btn.classList.toggle("done", signedToday && !pending);
+      btn.disabled = signInSubmitting || (!signedToday && data.canClaim === false);
+    });
+    var status = pending ? "待确认" : state === "declined" ? "未授予"
+      : state === "ineligible" ? "未达条件" : state === "paused" || state === "unavailable" ? "未开放"
+      : signedToday ? "已签到" : "未签到";
+    if (d.ucSigned) d.ucSigned.textContent = status;
+    mirror("[data-sign-status]", status);
+    mirror("[data-sign-message]", data.message || "");
+    if (d.signInStatus) d.signInStatus.textContent = data.message || "";
+    var ruleText = qs("#signRuleText");
+    if (ruleText && data.rewardMinCredit !== null && data.rewardMinCredit !== undefined) {
+      ruleText.textContent = "今日签到奖励 " + data.rewardMinCredit +
+        (data.rewardMaxCredit !== data.rewardMinCredit ? "–" + data.rewardMaxCredit : "") + " 积分" +
+        (data.holdingThreshold ? "；持有积分低于 " + data.holdingThreshold + " 可领" : "");
+    }
+  }
+
+  function pollSignStatus(attempts) {
+    clearTimeout(signPollTimer);
+    apiRequest("/rewards/sign-in").then(function(r) {
+      var data = r.data || {};
+      applySignStatus(data);
+      if (["prepared", "dispatching", "legacy_pending"].indexOf(data.rewardState) >= 0 && attempts > 0) {
+        signPollTimer = setTimeout(function() { pollSignStatus(attempts - 1); }, 2000);
+      } else if (data.rewardState === "delivered" || data.rewardState === "legacy_delivered") {
+        loadCampaign().catch(function() {});
+        refreshHistoriesIfVisible();
+      }
+    }).catch(function() {});
+  }
+
   function signIn() {
-    if (signedToday) { toast("今日已签到，明天再来"); return; }
+    if (signInSubmitting) return;
+    if (signedToday) {
+      if (signState && ["legacy_pending", "legacy_recorded"].indexOf(signState.rewardState) >= 0) {
+        pollSignStatus(12);
+      } else toast("今日已签到，明天再来");
+      return;
+    }
+    signInSubmitting = true;
     busy(d.signInBtn, true); busy(d.ucSignInBtn, true);
     if (d.signInBtn) d.signInBtn.textContent = "签到中...";
     if (d.ucSignInBtn) d.ucSignInBtn.textContent = "签到中...";
     requestSignIn(false).then(function(r) {
       var data = r.data || {};
-      signedToday = true;
-      if (d.signInBtn) { d.signInBtn.textContent = "今日已签到"; d.signInBtn.classList.add("done"); }
-      if (d.ucSignInBtn) { d.ucSignInBtn.textContent = "今日已签到"; d.ucSignInBtn.classList.add("done"); }
-      if (d.signInStatus) d.signInStatus.textContent = data.message || "签到成功！";
-      if (d.ucSigned) d.ucSigned.textContent = "是";
-      toast(data.message || "签到成功，+10 积分");
+      applySignStatus(data);
+      toast(data.message || "签到申请已记录，到账状态请查询");
       if (data.creditBalance !== undefined && data.creditBalance !== null) {
-        var bal = parseFloat(data.creditBalance);
-        d.creditMetric.textContent = bal;
-        d.ucCredit.textContent = bal;
-        d.creditDisplay.textContent = "积分: " + bal;
-        if (creditMobile) creditMobile.textContent = "积分: " + bal;
+        showCreditBalance(data.creditBalance);
       }
       refreshHistoriesIfVisible();
       loadCampaign().catch(function(){});
+      pollSignStatus(12);
     }).catch(function(e) {
       if (e.code === "0003" || e.code === "0004" || (e.message && e.message.indexOf("已签到") >= 0)) {
         treatSignedIn();
@@ -567,11 +656,13 @@ function initApp() {
         loadCampaign().catch(function(){});
       } else {
         if (d.signInBtn) { d.signInBtn.textContent = "每日签到"; d.signInBtn.classList.remove("done"); }
-        if (d.ucSignInBtn) { d.ucSignInBtn.textContent = "每日签到 +10 积分"; d.ucSignInBtn.classList.remove("done"); }
+        if (d.ucSignInBtn) { d.ucSignInBtn.textContent = "每日签到"; d.ucSignInBtn.classList.remove("done"); }
         toast(e.message || "签到失败，请稍后重试");
       }
     }).finally(function() {
+      signInSubmitting = false;
       busy(d.signInBtn, false); busy(d.ucSignInBtn, false);
+      if (signState) applySignStatus(signState);
     });
   }
 
@@ -580,7 +671,8 @@ function initApp() {
     if (d.signInBtn) { d.signInBtn.textContent = "今日已签到"; d.signInBtn.classList.add("done"); }
     if (d.ucSignInBtn) { d.ucSignInBtn.textContent = "今日已签到"; d.ucSignInBtn.classList.add("done"); }
     if (d.signInStatus) d.signInStatus.textContent = "今日已完成签到";
-    if (d.ucSigned) d.ucSigned.textContent = "是";
+    if (d.ucSigned) d.ucSigned.textContent = "已签到";
+    mirror("[data-sign-status]", "已签到");
   }
 
   // ---- Chat 对话 ----
@@ -619,8 +711,12 @@ function initApp() {
       var el = document.createElement("div");
       el.className = "conversation-item" + (c.id===chatState.activeId?" active":"");
       var last = c.messages.length ? c.messages[c.messages.length-1].content.slice(0,30) : "";
-      el.innerHTML = '<div class="conv-content"><div class="conv-title">'+esc(c.title)+'</div><div class="conv-preview">'+esc(last)+'</div></div><button class="conv-menu-btn">⋯</button>';
-      el.querySelector(".conv-content").onclick = function() { chatState.activeId=c.id; saveChats(); renderChats(); };
+      el.innerHTML = '<button class="conv-content" type="button"><span class="conv-title">'+esc(c.title)+'</span><span class="conv-preview">'+esc(last)+'</span></button><button class="conv-menu-btn" type="button" aria-label="对话操作：'+esc(c.title)+'">⋯</button>';
+      el.querySelector(".conv-content").onclick = function() {
+        chatState.activeId=c.id; saveChats(); renderChats();
+        workspace.closeNavigation();
+        qs("#chatHeading").focus({preventScroll: true});
+      };
       el.querySelector(".conv-menu-btn").onclick = function(e) {
         e.stopPropagation(); ctxTargetId = c.id;
         var r = e.currentTarget.getBoundingClientRect();
@@ -642,7 +738,7 @@ function initApp() {
         '<div class="welcome-message">'+
         '<h1>你好，'+esc(auth.userId||"用户")+'</h1>'+
         '<p class="welcome-sub">我是 Lucky Draw AI 助手，可以回答你的问题。</p>'+
-        '<p class="welcome-sub">抽奖、签到和积分兑换请使用左侧功能按钮。</p>'+
+        '<p class="welcome-sub">签到与奖励在「活动与奖励」，消费记录在「使用账单」。</p>'+
         '<div class="suggestion-row">'+
         '<button data-s="这个平台有哪些功能？">平台有哪些功能？</button>'+
         '<button data-s="如何参与抽奖活动？">如何参与抽奖？</button>'+
@@ -666,8 +762,8 @@ function initApp() {
     d.msgList.scrollTop = d.msgList.scrollHeight;
   }
 
-  function addMsg(role, content, payload) {
-    var a = activeConv();
+  function addMsg(role, content, payload, conversation) {
+    var a = conversation || activeConv();
     a.messages.push({role:role, content:content, payload:payload, at:Date.now()});
     if (role==="user" && a.title==="新的对话") a.title = content.slice(0,18);
     saveChats(); renderChats();
@@ -676,52 +772,57 @@ function initApp() {
   /** 调用 chatbot 服务；失败退积分由后端处理，前端仅展示余额与错误提示。 */
   function ask(text) {
     text = text.trim(); if (!text) return;
+    if (pendingAssistant) return;
     if (!chatbotEnabled) { toast("AI 对话已在管理端关闭"); return; }
-    addMsg("user", text);
+    var conversation = activeConv();
+    var requestId = createChatRequestId();
+    addMsg("user", text, {requestId: requestId}, conversation);
     d.msgInput.value = ""; d.msgInput.style.height = "auto";
     pendingAssistant = true;
     renderChats();
     busy(d.sendBtn, true);
     d.sendBtn.textContent = "...";
-    var requestId = crypto.randomUUID();
     apiRequest("/chatbot/ask", {
       method:"POST",
       body: JSON.stringify({requestId: requestId, activityId:CONFIG.ACTIVITY_ID, message:text})
     }).then(function(r) {
       pendingAssistant = false;
       var data = r.data || {};
-      if (data.success === false || data.toolName === "disabled") {
+      if (data.toolName === "disabled") {
         chatbotEnabled = false;
         applyChatbotGate();
-        addMsg("assistant", data.answer || "AI 对话当前不可用。");
+        addMsg("assistant", data.answer || "AI 对话当前不可用。", {requestId: requestId}, conversation);
+        return;
+      }
+      if (data.success === false) {
+        addMsg("assistant", data.answer || "本次请求尚未完成，请查看用量账单。", {requestId: requestId}, conversation);
         return;
       }
       var answer = data.answer || r.info || "已处理。";
       if (data.creditDeducted && data.creditDeducted > 0) {
         answer += "\n\n---\n*本次消耗 " + data.creditDeducted + " 积分*";
       }
-      addMsg("assistant", answer, {creditDeducted: data.creditDeducted, creditBalance: data.creditBalance});
+      addMsg("assistant", answer, {creditDeducted: data.creditDeducted, creditBalance: data.creditBalance,
+        requestId: requestId, invocationId: data.invocationId}, conversation);
       // 更新积分展示。
       if (data.creditBalance !== undefined && data.creditBalance !== null) {
-        var bal = data.creditBalance;
-        d.creditDisplay.textContent = "积分: " + bal;
-        d.creditMetric.textContent = bal;
-        d.ucCredit.textContent = bal;
-        if (creditMobile) creditMobile.textContent = "积分: " + bal;
+        showCreditBalance(data.creditBalance);
         if (data.creditDeducted && data.creditDeducted > 0) {
           refreshHistoriesIfVisible();
         }
       }
     }).catch(function(e) {
       if (e.code === "0003" || (e.message && e.message.indexOf("积分不足") >= 0)) {
-        addMsg("assistant", "积分不足，无法发送消息。请先签到赚取积分或兑换后再试。\n\n你可以：\n1. 点击左侧「用户中心」→ 每日签到获取积分\n2. 在用户中心兑换抽奖次数");
+        addMsg("assistant", "积分不足，无法发送消息。请到「活动与奖励」签到或领取奖励，然后再试。扣费情况可在「使用账单」查询。", {requestId: requestId}, conversation);
       } else {
-        addMsg("assistant", "请求失败：" + (e.message || "未知错误"));
+        addMsg("assistant", "请求失败：" + (e.message || "未知错误") + "。请到「使用账单」查询原请求状态。", {requestId: requestId}, conversation);
       }
     }).finally(function() {
       pendingAssistant = false;
+      refreshHistoriesIfVisible();
       busy(d.sendBtn, false);
       d.sendBtn.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>';
+      applyChatbotGate();
     });
   }
 
@@ -729,6 +830,7 @@ function initApp() {
     var id = crypto.randomUUID();
     chatState.conversations.unshift({id:id, title:"新的对话", messages:[]});
     chatState.activeId = id; saveChats(); renderChats();
+    workspace.go("chat");
   }
 
   function deleteConv(id) {
@@ -746,33 +848,58 @@ function initApp() {
   function renameConv(id) {
     var c = chatState.conversations.find(function(c){return c.id===id;});
     if (!c) return;
+    workspace.closeNavigation();
     d.renameInput.value = c.title;
-    d.renameDialog.style.display = "flex";
+    d.renameDialog.showModal();
     d.renameInput.focus(); d.renameInput.select();
     ctxTargetId = id;
   }
 
-  // ---- 抽屉面板 ----
-  // ---- 抽屉面板（抽奖 / 用户中心）----
+  // ---- 轮盘面板；其他能力使用独立工作区 ----
   function openDrawer(drawer) {
-    if (drawer !== d.lotteryDrawer) closeDrawer(d.lotteryDrawer);
-    if (drawer !== d.userCenterDrawr) closeDrawer(d.userCenterDrawr);
     drawer.classList.add("open");
     d.drawerOverlay.classList.add("open");
+    document.getElementById("consoleMain").inert = true;
+    document.getElementById("consoleSidebar").inert = true;
+    drawer.setAttribute("role", "dialog");
+    drawer.setAttribute("aria-modal", "true");
+    drawer.inert = false;
+    d.closeDrawerBtn.focus();
   }
-  function closeDrawer(drawer) { drawer.classList.remove("open"); d.drawerOverlay.classList.remove("open"); }
-  function closeAll() { closeDrawer(d.lotteryDrawer); closeDrawer(d.userCenterDrawr); }
-  function openLottery() { openDrawer(d.lotteryDrawer); loadCampaign().catch(function(){}); loadExchangeSku(); }
-  function closeLottery() { closeDrawer(d.lotteryDrawer); }
-  function openUserCenter() { openDrawer(d.userCenterDrawr); loadCampaign().catch(function(){}); loadExchangeSku(); renderHistories(); }
-  function closeUserCenter() { closeDrawer(d.userCenterDrawr); }
+  var lotteryTrigger = null;
+  function closeAll() {
+    d.lotteryDrawer.classList.remove("open");
+    d.lotteryDrawer.inert = true;
+    d.drawerOverlay.classList.remove("open");
+    d.lotteryDrawer.removeAttribute("aria-modal");
+    document.getElementById("consoleMain").inert = false;
+    document.getElementById("consoleSidebar").inert = window.matchMedia("(max-width: 900px)").matches;
+  }
+  function openLottery() {
+    lotteryTrigger = document.activeElement;
+    workspace.closeNavigation();
+    openDrawer(d.lotteryDrawer);
+    loadCampaign(); loadExchangeSku();
+  }
+  function closeLottery() {
+    closeAll();
+    var target = lotteryTrigger;
+    if (!target || target.closest("[inert]") || !target.getClientRects().length || getComputedStyle(target).visibility !== "visible") {
+      target = qs("#navToggleBtn");
+    }
+    target.focus();
+  }
+  function openUserCenter() { workspace.go("settings"); }
 
   // ---- 积分兑换 ----
   var exchangeSku = null; // 服务端返回的 SKU 缓存信息。
+  var exchangeGeneration = 0;
   function loadExchangeSku() {
+    var generation = ++exchangeGeneration;
     apiRequest("/raffle/activity/query_sku_product_list_by_activity_id?activityId=" + CONFIG.ACTIVITY_ID, {
       method: "POST"
     }).then(function(r) {
+      if (generation !== exchangeGeneration) return;
       var list = r.data || [];
       exchangeSku = list.length > 0 ? list[0] : null;
       if (exchangeSku) {
@@ -782,17 +909,26 @@ function initApp() {
         if (surplus > 0) info += "（剩余库存: " + surplus + "）";
         else info += "（库存不足）";
         if (d.exchangeInfo) d.exchangeInfo.textContent = info;
+        qs("#walletExchangeInfo").textContent = info;
         updateExchangeBtn();
       } else {
         if (d.exchangeInfo) d.exchangeInfo.textContent = "暂无可兑换商品";
+        qs("#walletExchangeInfo").textContent = "当前活动暂无可兑换商品";
+        updateExchangeBtn();
       }
     }).catch(function() {
+      if (generation !== exchangeGeneration) return;
       if (d.exchangeInfo) d.exchangeInfo.textContent = "加载兑换信息失败";
+      qs("#walletExchangeInfo").textContent = "兑换价格暂时无法查询，请刷新重试";
+      exchangeSku = null;
+      disableExchange("兑换价格待确认");
     });
   }
 
   function updateExchangeBtn() {
+    if (exchangeSubmitting) { disableExchange("兑换中..."); return; }
     if (!exchangeSku) { disableExchange("暂无可兑换商品"); return; }
+    if (!creditBalanceKnown) { disableExchange("积分余额待确认，请刷新"); return; }
     var cost = exchangeSku.productAmount || 0;
     var surplus = exchangeSku.stockCountSurplus || 0;
     var currentCredit = parseFloat(d.creditMetric.textContent) || 0;
@@ -801,20 +937,23 @@ function initApp() {
     // 启用兑换按钮。
     if (d.exchangeBtn) { d.exchangeBtn.disabled = false; d.exchangeBtn.textContent = "兑换 1 次抽奖机会（消耗 " + cost + " 积分）"; }
     if (d.ucExchangeBtn) { d.ucExchangeBtn.disabled = false; d.ucExchangeBtn.textContent = "兑换 1 次抽奖机会（" + cost + " 积分）"; }
-    if (d.ucExchangeHint) { d.ucExchangeHint.style.display = "none"; }
+    if (d.ucExchangeHint) { d.ucExchangeHint.hidden = true; }
   }
 
   function disableExchange(msg) {
     if (d.exchangeBtn) { d.exchangeBtn.disabled = true; d.exchangeBtn.textContent = msg || "无法兑换"; }
     if (d.ucExchangeBtn) { d.ucExchangeBtn.disabled = true; d.ucExchangeBtn.textContent = msg || "无法兑换"; }
-    if (d.ucExchangeHint && msg) { d.ucExchangeHint.style.display = ""; d.ucExchangeHint.textContent = msg; }
+    if (d.ucExchangeHint && msg) { d.ucExchangeHint.hidden = false; d.ucExchangeHint.textContent = msg; }
   }
 
   function doExchange() {
+    if (exchangeSubmitting) return;
     if (!exchangeSku) { toast("暂无可兑换商品"); return; }
+    if (!creditBalanceKnown) { toast("积分余额待确认，请刷新后再兑换"); return; }
     var cost = exchangeSku.productAmount || 0;
     var currentCredit = parseFloat(d.creditMetric.textContent) || 0;
     if (currentCredit < cost) { toast("积分不足，先签到赚积分"); return; }
+    exchangeSubmitting = true;
     busy(d.exchangeBtn, true);
     if (d.exchangeBtn) d.exchangeBtn.textContent = "兑换中...";
     if (d.ucExchangeBtn) { busy(d.ucExchangeBtn, true); d.ucExchangeBtn.textContent = "兑换中..."; }
@@ -828,6 +967,7 @@ function initApp() {
     }).catch(function(e) {
       toast(e.message || "兑换失败");
     }).finally(function() {
+      exchangeSubmitting = false;
       busy(d.exchangeBtn, false); updateExchangeBtn();
       if (d.ucExchangeBtn) { busy(d.ucExchangeBtn, false); updateExchangeBtn(); }
     });
@@ -846,8 +986,12 @@ function initApp() {
   d.openLotteryBtn.onclick = openLottery;
   if (d.mobileLotteryBtn) d.mobileLotteryBtn.onclick = openLottery;
   d.closeDrawerBtn.onclick = closeLottery;
-  d.closeUcBtn.onclick = closeUserCenter;
-  d.drawerOverlay.onclick = closeAll;
+  d.drawerOverlay.onclick = closeLottery;
+  d.lotteryDrawer.inert = true;
+  document.querySelectorAll("[data-open-lottery]").forEach(function(btn) { btn.onclick = openLottery; });
+  qs("#refreshDrawHistoryBtn").onclick = renderDrawHistory;
+  qs("#refreshOverviewBtn").onclick = function() { loadDisplayConfig(); loadCampaign(); workspace.refreshPricing(); };
+  qs("#refreshWalletBtn").onclick = function() { loadCampaign(); loadExchangeSku(); renderCreditLedger(); };
   d.drawBtn.onclick = draw;
   d.refreshCampaign.onclick = function() {
     if (d.refreshCampaign) {
@@ -883,11 +1027,18 @@ function initApp() {
       var c = chatState.conversations.find(function(c){return c.id===ctxTargetId;});
       if (c) { c.title = n; saveChats(); renderChats(); }
     }
-    d.renameDialog.style.display = "none";
+    d.renameDialog.close();
   };
-  d.renameCancel.onclick = function() { d.renameDialog.style.display = "none"; };
+  d.renameCancel.onclick = function() { d.renameDialog.close(); };
   d.renameInput.onkeydown = function(e) { if (e.key==="Enter") d.renameConfirm.click(); };
-  d.renameDialog.onclick = function(e) { if (e.target===d.renameDialog) d.renameDialog.style.display="none"; };
+  d.renameDialog.addEventListener("close", function() {
+    if (window.matchMedia("(max-width: 900px)").matches) qs("#navToggleBtn").focus();
+  });
+  d.renameDialog.onclick = function(e) {
+    if (e.target !== d.renameDialog) return;
+    var r = d.renameDialog.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) d.renameDialog.close();
+  };
 
   // Chat 对话。
   d.newChatBtn.onclick = newChat;
@@ -904,16 +1055,35 @@ function initApp() {
 
   // 全局快捷键。
   document.addEventListener("keydown", function(e) {
-    if ((e.metaKey||e.ctrlKey) && e.key==="k") { e.preventDefault(); d.msgInput.focus(); }
+    if (d.lotteryDrawer.classList.contains("open")) {
+      if (e.key === "Escape") { e.preventDefault(); closeLottery(); }
+      if (e.key === "Tab") {
+        var nodes = Array.from(d.lotteryDrawer.querySelectorAll("button:not(:disabled)")).filter(function(el) { return el.getClientRects().length > 0; });
+        var first = nodes[0], last = nodes[nodes.length - 1];
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      }
+      return;
+    }
+    if ((e.metaKey||e.ctrlKey) && e.key==="k") {
+      e.preventDefault(); workspace.go("chat");
+      setTimeout(function() { d.msgInput.focus(); }, 0);
+    }
   });
 
-  // 初始化（历史记录/流水改为打开用户中心时按需从服务端加载）。
+  // 活动编号就绪后才加载工作区记录，避免启动时抢用默认活动。
   renderWheel();
   renderChats();
   healthCheck();
   resolveActivityId()
     .then(function() { return loadDisplayConfig(); })
-    .then(function() { return loadCampaign(); })
+    .then(function() {
+      loadCampaign();
+      loadExchangeSku();
+      workspace.refreshPricing();
+      workspace.start();
+      workspaceReady = true;
+    })
     .catch(function(){});
   setInterval(healthCheck, 8000);
 }

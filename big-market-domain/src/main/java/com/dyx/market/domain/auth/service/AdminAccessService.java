@@ -6,10 +6,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
-import java.util.Arrays;
-
 /**
- * 运营/管理端鉴权：支持静态 {@code X-Admin-Token} 或管理员 JWT。
+ * 运营鉴权：独立静态令牌，或具有当前 ADMIN／OPERATOR 角色的会话。
  */
 @Slf4j
 @Service
@@ -18,9 +16,6 @@ public class AdminAccessService {
     @Value("${erp.admin.token:${app.admin.token:admin-dev-token}}")
     private String adminToken;
 
-    @Value("${app.admin.user-ids:admin}")
-    private String adminUserIds;
-
     private final IAuthService authService;
 
     @Autowired
@@ -28,42 +23,32 @@ public class AdminAccessService {
         this.authService = authService;
     }
 
-    /** 单元测试用：注入 token 与白名单，避免依赖 Spring 属性绑定。 */
-    AdminAccessService(IAuthService authService, String adminToken, String adminUserIds) {
+    /** 单元测试用：注入独立运营令牌。 */
+    AdminAccessService(IAuthService authService, String adminToken) {
         this.authService = authService;
         this.adminToken = adminToken;
-        this.adminUserIds = adminUserIds;
     }
 
     public boolean hasAdminAccess(String xAdminToken, String authorizationHeader) {
+        return authenticatedOperator(xAdminToken, authorizationHeader) != null;
+    }
+
+    /** Returns an audit identity, never the admin token itself. */
+    public String authenticatedOperator(String xAdminToken, String authorizationHeader) {
         if (StringUtils.isNotBlank(xAdminToken) && adminToken.equals(xAdminToken)) {
-            return true;
+            return "admin-token";
         }
         if (StringUtils.isBlank(authorizationHeader)) {
-            return false;
+            return null;
         }
-        String jwtToken = authorizationHeader.startsWith("Bearer ")
-                ? authorizationHeader.substring(7)
-                : authorizationHeader;
         try {
-            if (!authService.checkToken(jwtToken)) {
-                return false;
-            }
-            String openid = authService.openid(jwtToken);
-            return isAdminUser(openid);
+            AuthSession session = authService.authenticatedSession(authorizationHeader);
+            return session != null && session.active() && (session.hasRole("ADMIN") || session.hasRole("OPERATOR"))
+                    ? session.userId() : null;
         } catch (Exception e) {
             log.warn("AdminAccessService JWT check failed: {}", e.getMessage());
-            return false;
+            return null;
         }
     }
 
-    public boolean isAdminUser(String openid) {
-        if (StringUtils.isBlank(openid) || StringUtils.isBlank(adminUserIds)) {
-            return false;
-        }
-        return Arrays.stream(adminUserIds.split(","))
-                .map(String::trim)
-                .filter(StringUtils::isNotBlank)
-                .anyMatch(id -> id.equals(openid));
-    }
 }

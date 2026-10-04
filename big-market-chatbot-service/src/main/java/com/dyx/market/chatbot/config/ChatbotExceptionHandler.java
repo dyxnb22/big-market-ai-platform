@@ -2,6 +2,7 @@ package com.dyx.market.chatbot.config;
 
 import com.dyx.market.chatbot.support.ChatbotErrorResponseSupport;
 import com.dyx.market.trigger.api.dto.ChatbotAskResponseDTO;
+import com.dyx.market.trigger.api.dto.ChatbotAskRequestDTO;
 import com.dyx.market.types.enums.ResponseCode;
 import com.dyx.market.types.exception.AppException;
 import com.dyx.market.trigger.api.response.Response;
@@ -33,6 +34,7 @@ public class ChatbotExceptionHandler {
      * 避免依赖 URI 后缀匹配，在反向代理改写路径时仍能返回正确错误体。
      */
     public static final String ATTR_ASK_ENDPOINT = "chatbot.isAskEndpoint";
+    public static final String ATTR_ASK_REQUEST = "chatbot.askRequest";
 
     @Resource
     private ChatbotErrorResponseSupport chatbotErrorResponseSupport;
@@ -44,6 +46,10 @@ public class ChatbotExceptionHandler {
         if (isAskEndpoint(request)) {
             String token = extractAuthorizationToken(request);
             ChatbotAskResponseDTO errorData = chatbotErrorResponseSupport.buildErrorData(e, token);
+            toServlet(request).map(r -> r.getAttribute(ATTR_ASK_REQUEST))
+                    .filter(ChatbotAskRequestDTO.class::isInstance)
+                    .map(ChatbotAskRequestDTO.class::cast)
+                    .ifPresent(ask -> errorData.setRequestId(ask.getRequestId()));
             Response<ChatbotAskResponseDTO> body = Response.<ChatbotAskResponseDTO>builder()
                     .code(e.getCode())
                     .info(e.getInfo())

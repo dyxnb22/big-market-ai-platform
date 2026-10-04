@@ -6,6 +6,7 @@ import com.dyx.market.domain.rebate.model.valobj.BehaviorTypeVO;
 import com.dyx.market.trigger.adapter.IAccountReadAdapter;
 import com.dyx.market.trigger.adapter.IRebateOrderAdapter;
 import com.dyx.market.trigger.adapter.IRebateReadAdapter;
+import com.dyx.market.trigger.adapter.ICalendarSignExtension;
 import com.dyx.market.domain.rebate.model.valobj.DailyBehaviorRebateVO;
 import com.dyx.market.trigger.api.dto.SignInResponseDTO;
 import com.dyx.market.types.enums.ResponseCode;
@@ -13,6 +14,7 @@ import com.dyx.market.types.exception.AppException;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Autowired;
 
 import jakarta.annotation.Resource;
 import java.math.BigDecimal;
@@ -35,8 +37,11 @@ public class CalendarSignApplicationService {
     private IRebateReadAdapter rebateReadAdapter;
     @Resource
     private IAccountReadAdapter accountRemoteReadAdapter;
+    @Autowired(required = false)
+    private ICalendarSignExtension extension;
 
     public SignInResponseDTO sign(String userId) {
+        if (extension != null && extension.enabled()) return extension.sign(userId);
         log.info("日历签到返利开始 userId:{}", userId);
         if (StringUtils.isBlank(userId)) {
             throw new AppException(ResponseCode.ILLEGAL_PARAMETER.getCode(), ResponseCode.ILLEGAL_PARAMETER.getInfo());
@@ -68,7 +73,8 @@ public class CalendarSignApplicationService {
                     .signedToday(true)
                     .rewardCredit(rewardCredit)
                     .creditBalance(queryCreditBalanceSafe(userId))
-                    .message("签到成功，+" + rewardCredit.stripTrailingZeros().toPlainString() + " 积分")
+                    .rewardState("legacy_pending")
+                    .message("签到申请已记录，预计奖励 " + rewardCredit.stripTrailingZeros().toPlainString() + " 积分；到账状态请查询")
                     .build();
         } catch (AppException e) {
             if (ResponseCode.INDEX_DUP.getCode().equals(e.getCode())) {
@@ -92,6 +98,7 @@ public class CalendarSignApplicationService {
     }
 
     public boolean isSignedToday(String userId) {
+        if (extension != null && extension.enabled()) return extension.isSignedToday(userId);
         log.info("查询用户是否完成日历签到返利开始 userId:{}", userId);
         if (StringUtils.isBlank(userId)) {
             throw new AppException(ResponseCode.ILLEGAL_PARAMETER.getCode(), ResponseCode.ILLEGAL_PARAMETER.getInfo());
@@ -106,7 +113,8 @@ public class CalendarSignApplicationService {
                 .signedToday(true)
                 .rewardCredit(BigDecimal.ZERO)
                 .creditBalance(queryCreditBalanceSafe(userId))
-                .message("今日已签到，明天再来")
+                .rewardState("legacy_recorded")
+                .message("今日签到已记录；到账状态请查看积分流水")
                 .build();
     }
 
@@ -115,7 +123,7 @@ public class CalendarSignApplicationService {
             return accountRemoteReadAdapter.queryUserCreditAccount(userId);
         } catch (Exception e) {
             log.warn("查询用户积分失败 userId:{}", userId, e);
-            return BigDecimal.ZERO;
+            return null;
         }
     }
 }

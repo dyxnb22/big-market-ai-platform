@@ -55,3 +55,7 @@ playwright-report/
 **/data/log/
 
 .m2-workspace/
+
+### Python verification helpers ###
+__pycache__/
+*.pyc

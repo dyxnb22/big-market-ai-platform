@@ -4,6 +4,7 @@ import com.dyx.market.account.application.AccountCreditApplicationService;
 import com.dyx.market.trigger.api.IAccountCreditService;
 import com.dyx.market.trigger.api.dto.CreditOrderResponseDTO;
 import com.dyx.market.trigger.api.dto.CreditTradeRequestDTO;
+import com.dyx.market.trigger.api.dto.CreditTradeReceiptResponseDTO;
 import com.dyx.market.trigger.api.response.Response;
 import com.dyx.market.trigger.api.support.ApiResponses;
 import com.dyx.market.types.enums.ResponseCode;
@@ -47,6 +48,11 @@ public class AccountCreditServiceRPC implements IAccountCreditService {
     @Override
     public Response<Boolean> existsCreditOrder(String userId, String outBusinessNo) {
         return ApiResponses.execute(() -> accountCreditApplicationService.existsCreditOrder(userId, outBusinessNo));
+    }
+
+    @Override
+    public Response<CreditTradeReceiptResponseDTO> queryCreditTradeReceipt(String userId, String outBusinessNo) {
+        return ApiResponses.execute(() -> accountCreditApplicationService.queryCreditTradeReceipt(userId, outBusinessNo));
     }
 
     /** 查询用户积分流水（积分账本展示）。 */

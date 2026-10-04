@@ -20,7 +20,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 /**
- * BM-003：{@code @XxlJob} 处理器名称必须预置在 docs/dev-ops/mysql/sql/xxl_job.sql 中。
+ * {@code @XxlJob} handlers must have an init or deliberately paused migration seed.
  */
 public class XxlJobHandlerAlignmentTest {
 
@@ -30,6 +30,14 @@ public class XxlJobHandlerAlignmentTest {
     public void sqlSeedsCoverAllXxlJobHandlers() throws Exception {
         Set<String> codeHandlers = collectCodeHandlers();
         Set<String> sqlHandlers = collectSqlHandlers();
+        String rewards = readPausedExpansionSeed("z-reward-claims.sql");
+        Matcher rewardMatcher = Pattern.compile("SELECT\\s+'(RewardClaimReconcileJob_DB[12])'").matcher(rewards);
+        while (rewardMatcher.find()) sqlHandlers.add(rewardMatcher.group(1));
+        Matcher poolMatcher = HANDLER_PATTERN.matcher(readPausedExpansionSeed("z-reward-prize-pools.sql"));
+        while (poolMatcher.find()) sqlHandlers.add(poolMatcher.group(1));
+        Matcher assetMatcher = Pattern.compile("SELECT\\s+'((?:AssetAndInvocationRecoveryJob|PlatformWorkflowRecoveryJob)_DB[12])'")
+                .matcher(readPausedExpansionSeed("zz-platform-recovery-handlers.sql"));
+        while (assetMatcher.find()) sqlHandlers.add(assetMatcher.group(1));
 
         for (String handler : codeHandlers) {
             assertTrue("Missing xxl_job_info seed for handler: " + handler, sqlHandlers.contains(handler));
@@ -99,5 +107,16 @@ public class XxlJobHandlerAlignmentTest {
     private String readXxlJobSql() throws Exception {
         Path sqlPath = Paths.get("..", "docs", "dev-ops", "mysql", "sql", "xxl_job.sql");
         return new String(Files.readAllBytes(sqlPath), StandardCharsets.UTF_8);
+    }
+
+    private String readPausedExpansionSeed(String name) throws Exception {
+        String sql = Files.readString(Paths.get("..", "docs", "dev-ops", "mysql", "sql", name));
+        assertTrue(name + " must insert job seeds", sql.contains("INSERT INTO `xxl_job_info`"));
+        assertTrue(name + " must resolve the message-job group", sql.contains("g.app_name = 'big-market-message-job'"));
+        assertTrue(name + " must preserve existing job state", sql.contains("NOT EXISTS"));
+        assertTrue(name + " must default stopped", Pattern.compile(
+                "'BEAN'\\s*,\\s*''\\s*,\\s*'[^']*'\\s*,\\s*NOW\\(\\)\\s*,\\s*''\\s*,\\s*0\\s*,\\s*0\\s*,\\s*0")
+                .matcher(sql).find());
+        return sql;
     }
 }

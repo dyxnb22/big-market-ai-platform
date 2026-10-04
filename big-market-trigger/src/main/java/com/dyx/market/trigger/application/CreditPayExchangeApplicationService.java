@@ -18,6 +18,12 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 
 import jakarta.annotation.Resource;
+import org.springframework.beans.factory.annotation.Autowired;
+import com.dyx.market.domain.activity.adapter.port.IActivityPrizePoolPort;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
 
 /**
  * 积分兑换商品应用服务：编排下单、扣积分、发货与库存补偿。
@@ -35,6 +41,8 @@ public class CreditPayExchangeApplicationService {
     @Resource
     /** 活动仓储，用于恢复 SKU 库存并查询已创建的兑换订单。 */
     private IActivityRepository activityRepository;
+    @Autowired(required = false)
+    private IActivityPrizePoolPort pools;
 
     /**
      * 编排一次积分兑换：创建额度订单 → 扣减积分 → 推进发货状态。
@@ -52,6 +60,7 @@ public class CreditPayExchangeApplicationService {
             throw new AppException(ResponseCode.ILLEGAL_PARAMETER.getCode(), ResponseCode.ILLEGAL_PARAMETER.getInfo());
         }
         String outBusinessNo = buildOutBusinessNo(request.getUserId(), sku, request.getRequestId());
+        if (pools != null) pools.checkExchange(request.getUserId(), sku, outBusinessNo);
 
         UnpaidActivityOrderEntity unpaidActivityOrder = accountQuotaWriteAdapter.createOrder(SkuRechargeEntity.builder()
                 .userId(request.getUserId())
@@ -144,7 +153,17 @@ public class CreditPayExchangeApplicationService {
 
     /** 按用户、SKU 和请求幂等 ID 构造兑换交易号。 */
     public static String buildOutBusinessNo(String userId, Long sku, String requestId) {
-        return userId + "_" + sku + "_" + requestId;
+        String original = userId + "_" + sku + "_" + requestId;
+        if (original.length() <= 64) return original;
+        // Preserve all existing valid sources. Length-framed fields keep long requests
+        // distinct without overflowing either the quota or credit source column.
+        String input = userId.length() + ":" + userId + ":" + sku + ":" + requestId.length() + ":" + requestId;
+        try {
+            byte[] hash = MessageDigest.getInstance("SHA-256").digest(input.getBytes(StandardCharsets.UTF_8));
+            return "sku_" + HexFormat.of().formatHex(hash).substring(0, 60);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 unavailable for exchange source", e);
+        }
     }
 
     /** 尝试恢复 SKU 库存；恢复失败交由后续补偿流程处理，不覆盖原始业务异常。 */

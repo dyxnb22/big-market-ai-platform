@@ -18,6 +18,13 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 @RestControllerAdvice(basePackages = "com.dyx.market.auth")
 public class AuthExceptionHandler {
 
+    @ExceptionHandler({org.springframework.http.converter.HttpMessageNotReadableException.class,
+            org.springframework.web.bind.MissingServletRequestParameterException.class})
+    public ResponseEntity<Response<Void>> handleInvalidRequest(Exception e) {
+        return ResponseEntity.badRequest().body(Response.<Void>builder()
+                .code(ResponseCode.ILLEGAL_PARAMETER.getCode()).info("请求参数格式不正确").build());
+    }
+
     @ExceptionHandler(AppException.class)
     public ResponseEntity<Response<Void>> handleAppException(AppException e) {
         log.warn("Auth business error code:{} info:{}", e.getCode(), e.getInfo());

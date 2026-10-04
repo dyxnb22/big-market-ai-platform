@@ -1,68 +1,42 @@
-# Big Market 学习文档索引
+# Big Market 学习课程
 
-本目录是 Big Market 微服务项目的学习材料，基于 2026-07-20 `main@03a9a30` 的**有条件冻结**基线编写。先看 [`../LEARNING-FREEZE.md`](../LEARNING-FREEZE.md) 了解已验证与未验证边界。
+沿着真实请求学习本项目：先看服务边界，再追抽奖主链路，最后理解并发、一致性与故障恢复。
 
-## 权威源（避免重复维护）
+## 从这里开始
 
-| 主题 | 以何为准 |
+1. 阅读 [00-learning-guide.md](00-learning-guide.md)，选择学习路线。
+2. 按 [16-local-setup.md](16-local-setup.md) 启动项目；资源不足时可先走静态阅读路线。
+3. 用 [20-hands-on-workbook.md](20-hands-on-workbook.md) 完成练习并记录结果。
+4. 找代码用 [09-code-map.md](09-code-map.md)，排查运行问题用 [10-troubleshooting.md](10-troubleshooting.md)。
+
+章节编号按主题编排，不代表阅读顺序。
+
+## 学习路线
+
+| 路线 | 顺序 |
 | --- | --- |
-| 就绪 / 验收证据 | [`../LEARNING-FREEZE.md`](../LEARNING-FREEZE.md) |
-| 服务端口、流程、部署默认 | [`../MICROSERVICES.md`](../MICROSERVICES.md) |
-| Outbox / 幂等 / 积分发奖 | [`../data-and-outbox.md`](../data-and-outbox.md) |
-| 代码跳转 | [09-code-map.md](09-code-map.md) |
-| 十步路径 + 完成标准 | [00-learning-guide.md](00-learning-guide.md) |
-| 可靠性约束 | [`../data-and-outbox.md`](../data-and-outbox.md) 与 [`../operations-checklist.md`](../operations-checklist.md) |
+| 快速了解（3～4 小时） | 16 → 03 → 01（登录/抽奖/发奖）→ 12 → 07 → 11 |
+| 完整学习 | 按 [00-learning-guide.md](00-learning-guide.md) 的单元顺序 |
+| 面试复习 | 18 → 11 → 14 → 19；不熟的知识点返回对应技术课 |
 
-**本目录文档均已译为中文。** 与代码冲突时以代码 / compose / SQL 为准。
+先追完一次抽奖和异步发奖，再读面试材料。
 
-## 推荐学习顺序
+## 权威来源
 
-### 第零阶段：动手启动
-
-1. [16-local-setup.md](16-local-setup.md)
-
-### 第一阶段：整体认知
-
-1. [03-architecture-overview.md](03-architecture-overview.md)（图 + 前端；服务表链到 MICROSERVICES）
-2. [04-module-or-service-boundaries.md](04-module-or-service-boundaries.md)
-3. [13-ddd-and-design-patterns.md](13-ddd-and-design-patterns.md)
-
-### 第二阶段：业务流程
-
-1. [01-url-request-flows.md](01-url-request-flows.md)
-2. [02-business-flows-and-diagrams.md](02-business-flows-and-diagrams.md)
-3. [12-raffle-strategy-algorithm.md](12-raffle-strategy-algorithm.md)
-4. [17-canal-es-sync.md](17-canal-es-sync.md)（可选，配合运营查询）
-
-### 第三阶段：技术实现
-
-1. [15-data-model.md](15-data-model.md) → 再读 `data-and-outbox.md`
-2. [06-high-concurrency-scenarios.md](06-high-concurrency-scenarios.md)
-3. [07-failure-degradation-and-resilience.md](07-failure-degradation-and-resilience.md)
-4. [05-authentication-and-authorization.md](05-authentication-and-authorization.md)
-5. [08-technical-stack.md](08-technical-stack.md)
-
-### 第四阶段：面试备考
-
-1. [18-resume-project-deep-dive.md](18-resume-project-deep-dive.md) — 口述框架（含默认 Docker 二级 outbox）
-2. [11-key-design-decisions.md](11-key-design-decisions.md)
-3. [14-interview-qa.md](14-interview-qa.md)
-4. [19-resume-code-walkthrough-and-interview.md](19-resume-code-walkthrough-and-interview.md) — 走读 / 追问（不重复 18 的长叙述）
-
-### 参考工具
-
-- [00-learning-guide.md](00-learning-guide.md)
-- [09-code-map.md](09-code-map.md)
-- [10-troubleshooting.md](10-troubleshooting.md)
-
-## 项目核心信息
-
-| 维度 | 内容 |
+| 主题 | 文档 |
 | --- | --- |
-| 语言/框架 | Java 17 + Spring Boot 3.5.16（历史基线曾为 Java 8 + Boot 2.7.12） |
-| 前端 | `big-market-web`：原生 HTML/CSS/JS（非 React） |
-| 架构 | DDD 分层 + 微服务启动器；rebate/strategy 固定 market-local |
-| 核心技术 | Dubbo、Nacos、RabbitMQ、Redis/Redisson、MySQL、XXL-Job、ES（可选） |
-| 关键设计 | 责任链+规则树抽奖、Outbox、分库分表、适配器切换 |
+| 验证范围 | [`LEARNING-FREEZE`](../LEARNING-FREEZE.md) |
+| 服务拓扑与核心流程 | [`MICROSERVICES`](../MICROSERVICES.md) |
+| Outbox、幂等与重复处理 | [`data-and-outbox`](../data-and-outbox.md) |
+| 表与 DAO 归属 | [`microservices-dao-ownership`](../microservices-dao-ownership.md) |
+| 运行与验收 | [`operations-checklist`](../operations-checklist.md) |
 
-关键代码入口：`big-market-web/app.js`、`RaffleActivityController`、`RaffleApplicationService`、`DispatchCreditAwardTaskJob`（完整列表见 09）。
+代码、配置或 Docker 初始化 SQL 与文档冲突时，以前三者为准。代码中存在某项能力，不等于它已经过运行验证。
+
+## 学完的标准
+
+- 能画出七个应用服务及 HTTP、Dubbo、MQ、本地调用边界。
+- 能从 `draw_by_token` 追到额度、策略、中奖记录、Outbox 和积分流水。
+- 能用具体业务键解释重试为何不会重复记账。
+- 能说明 `award_state=completed` 为什么不等于积分最终到账。
+- 能按 Gateway → market → MQ/message-job → account 的顺序排查发奖问题。

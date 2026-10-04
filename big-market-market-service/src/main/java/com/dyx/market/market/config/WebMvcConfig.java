@@ -36,6 +36,7 @@ public class WebMvcConfig implements WebMvcConfigurer {
                         "/api/*/raffle/strategy/strategy_armory");
         registry.addInterceptor(tokenAuthInterceptor)
                 .addPathPatterns(
+                        "/api/*/rewards/**",
                         "/api/*/raffle/activity/draw_by_token",
                         "/api/*/raffle/activity/calendar_sign_rebate_by_token",
                         "/api/*/raffle/activity/is_calendar_sign_rebate_by_token",

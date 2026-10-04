@@ -14,7 +14,7 @@ idempotency checks, and rollback checks before they are treated as complete.
 | Award-credit outbox | Changes award completion from direct write to async dispatch | Keep DDL, dispatcher, and duplicate-key behavior documented |
 | Per-domain task outboxes | Changes task ownership and retry surfaces | Keep outbox DDL references and shared task dispatch paths documented |
 | DLQ replay | Automatic replay can duplicate credit or award effects | Keep DLQ logging and require manual idempotency review before replay |
-| Real user system | Replaces config users with persistent accounts | Outside current portfolio scope |
+| Real user system | Replaces config users with persistent accounts | Outside the frozen baseline; the user-authorized expansion branch implements persistent identities/roles without rekeying money paths. See `docs/ai-credit-platform-rollout.md`; real MySQL registration, last-admin concurrency, cross-service revocation and restart persistence have been verified in the isolated stack. Current E2–E4 wallet locks, source-preserving settlement and external supplier limits are recorded in implementation-plan section 13; production readiness is not claimed. |
 
 ## Rollback Principles
 

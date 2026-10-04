@@ -10,8 +10,8 @@ import java.io.Serializable;
 /**
  * 延迟扣减额度 RPC 请求对象。
  *
- * <p>对应 Provider 方法在 RaffleActivityPartakeService 额度扣减链路
- * 完全验证并推广前返回 UN_ERROR。当前阶段尚无调用方接入。</p>
+ * <p>账户 Provider 按原抽奖订单号返回幂等扣减结果；市场参与流程已接入。
+ * 原号取消后不能重新扣减，UNKNOWN 沿原号查询或对账。</p>
  */
 @Data
 @Builder

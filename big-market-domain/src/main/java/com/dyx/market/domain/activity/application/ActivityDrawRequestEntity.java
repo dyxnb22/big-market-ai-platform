@@ -14,4 +14,7 @@ public class ActivityDrawRequestEntity {
 
     private Long activityId;
 
+    /** Stable retry identity for published finite pools; optional on legacy activities. */
+    private String requestId;
+
 }

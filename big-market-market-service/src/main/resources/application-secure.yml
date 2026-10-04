@@ -1,6 +1,8 @@
 # secure Profile：通过 SPRING_PROFILES_ACTIVE=docker,secure 启用。
 # 对 DefaultCredentialGuard 而言，secure 的配置优先于 docker。
 app:
+  auth:
+    session-check-enabled: true
   internal-rpc:
     enforce: true
     token: ${APP_INTERNAL_RPC_TOKEN}

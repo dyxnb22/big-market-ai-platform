@@ -1,5 +1,6 @@
 package com.dyx.market.auth;
 
+import com.dyx.market.auth.login.LoginApplicationService;
 import com.dyx.market.domain.auth.service.IAuthService;
 import com.dyx.market.domain.auth.service.ITokenRevocationService;
 import com.dyx.market.trigger.api.dto.LoginRequestDTO;
@@ -9,14 +10,10 @@ import com.dyx.market.types.enums.ResponseCode;
 import com.dyx.market.types.exception.AppException;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.*;
 
-import jakarta.annotation.PostConstruct;
 import jakarta.annotation.Resource;
-import java.util.Arrays;
-import java.util.Map;
-import java.util.stream.Collectors;
+import java.util.Optional;
 
 /**
  * 认证 HTTP 接口：登录、Token 校验、登出（吊销）。
@@ -39,57 +36,40 @@ public class AuthAccessController {
     @Resource
     private ITokenRevocationService tokenRevocationService;
 
-    /**
-     * 开发/测试用凭证来源，供本地 Demo 前端登录。
-     * 格式：userId:password,userId2:password2，绑定 {@code app.auth.dev-users}。
-     */
-    @Value("${app.auth.dev-users:xiaofuge:demo,admin:admin}")
-    private String devUsers;
-
-    private Map<String, String> parsedDevUsers;
-
-    @PostConstruct
-    void initDevUsers() {
-        parsedDevUsers = Arrays.stream(StringUtils.defaultString(devUsers).split(","))
-                .map(String::trim)
-                .filter(StringUtils::isNotBlank)
-                .map(item -> item.split(":", 2))
-                .filter(parts -> parts.length == 2 && StringUtils.isNotBlank(parts[0]))
-                .collect(Collectors.toMap(parts -> parts[0].trim(), parts -> parts[1], (l, r) -> r));
-    }
+    @Resource
+    private LoginApplicationService loginApplicationService;
 
     @PostMapping("login")
     public Response<LoginResponseDTO> login(@RequestBody LoginRequestDTO request) {
         if (null == request || StringUtils.isBlank(request.getUserId()) || StringUtils.isBlank(request.getPassword())) {
             throw new AppException(ResponseCode.ILLEGAL_PARAMETER.getCode(), ResponseCode.ILLEGAL_PARAMETER.getInfo());
         }
-        if (!isValidCredential(request.getUserId().trim(), request.getPassword())) {
-            log.warn("[AuthAccessController] login denied — invalid credentials userId:{}", request.getUserId().trim());
+        String userId = request.getUserId().trim();
+        Optional<String> token = loginApplicationService.login(userId, request.getPassword());
+        if (token.isEmpty()) {
+            log.warn("[AuthAccessController] login denied — invalid credentials userId:{}", userId);
             return Response.<LoginResponseDTO>builder()
                     .code(ResponseCode.Login.TOKEN_ERROR.getCode())
                     .info("账号或密码错误")
                     .build();
         }
-        String token = authService.createToken(request.getUserId().trim());
-        String jti = authService.extractJti(token);
-        log.info("[AuthAccessController] login success userId:{} jti:{}", request.getUserId().trim(), jti);
+        String jwt = token.get();
+        String authenticatedUserId = authService.openid(jwt);
+        String jti = authService.extractJti(jwt);
+        log.info("[AuthAccessController] login success userId:{} jti:{}", authenticatedUserId, jti);
         return Response.<LoginResponseDTO>builder()
                 .code(ResponseCode.SUCCESS.getCode())
                 .info(ResponseCode.SUCCESS.getInfo())
                 .data(LoginResponseDTO.builder()
-                        .userId(request.getUserId().trim())
-                        .token(token)
+                        .userId(authenticatedUserId)
+                        .token(jwt)
                         .expiresIn(TOKEN_TTL_SECONDS)
                         .build())
                 .build();
     }
 
-    private boolean isValidCredential(String userId, String password) {
-        return password.equals(parsedDevUsers.get(userId));
-    }
-
     @GetMapping("verify")
-    public Response<String> verify(@RequestHeader("Authorization") String token) {
+    public Response<String> verify(@RequestHeader(value="Authorization",required=false) String token) {
         if (!authService.checkToken(token)) {
             log.warn("[AuthAccessController] verify failed — token rejected");
             return Response.<String>builder()

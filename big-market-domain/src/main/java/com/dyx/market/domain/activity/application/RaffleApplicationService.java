@@ -1,6 +1,7 @@
 package com.dyx.market.domain.activity.application;
 
 import com.dyx.market.domain.activity.adapter.port.IAwardFulfillmentPort;
+import com.dyx.market.domain.activity.adapter.port.IActivityPrizePoolPort;
 import com.dyx.market.domain.activity.adapter.port.IActivityAccountPort;
 import com.dyx.market.domain.activity.adapter.port.IStrategyDecisionPort;
 import com.dyx.market.domain.activity.model.entity.UserRaffleOrderEntity;
@@ -16,6 +17,7 @@ import com.dyx.market.types.exception.AppException;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Autowired;
 
 import jakarta.annotation.Resource;
 import java.util.Date;
@@ -41,6 +43,8 @@ public class RaffleApplicationService {
     private IStrategyRepository strategyRepository;
     @Resource
     private IStrategyStockConfirmCompensationPort strategyStockConfirmCompensationPort;
+    @Autowired(required = false)
+    private IActivityPrizePoolPort pools;
     /**
      * 执行一次活动抽奖：创建参与单 → 策略出奖 → 落中奖记录；异常时补偿回退额度。
      *
@@ -57,6 +61,7 @@ public class RaffleApplicationService {
         if (StringUtils.isBlank(userId) || null == activityId) {
             throw new AppException(ResponseCode.ILLEGAL_PARAMETER.getCode(), ResponseCode.ILLEGAL_PARAMETER.getInfo());
         }
+        if (pools != null && pools.manages(activityId)) return executePoolDraw(request);
 
         // 2. 参与活动 - 创建参与记录订单（含额度扣减；createOrder 内部处理订单复用）
         UserRaffleOrderEntity orderEntity = raffleActivityPartakeService.createOrder(userId, activityId);
@@ -134,6 +139,55 @@ public class RaffleApplicationService {
                 log.error("活动抽奖中奖已落库后异常 userId:{} activityId:{} orderId:{}", userId, activityId, orderEntity.getOrderId(), e);
             }
             throw e;
+        }
+    }
+
+    private ActivityDrawResponseEntity executePoolDraw(ActivityDrawRequestEntity request) {
+        try (IActivityPrizePoolPort.DrawLock ignored = pools.lock(request)) {
+            UserRaffleOrderEntity order = pools.begin(request);
+            if (pools.startPartake(order)) {
+                try {
+                    raffleActivityPartakeService.createAcceptedOrder(order);
+                } catch (Exception e) {
+                    pools.creationFailed(order, e);
+                    throw e;
+                }
+            }
+            pools.admit(order);
+            RaffleAwardEntity prize = pools.recordedPrize(order);
+            try {
+                if (!pools.awardPersisted(order)) {
+                    if (prize == null) {
+                        prize = strategyDecisionPort.performRaffle(RaffleFactorEntity.builder()
+                                .userId(order.getUserId()).strategyId(order.getStrategyId()).orderId(order.getOrderId())
+                                .endDateTime(order.getEndDateTime()).build());
+                        prize = pools.freezePrize(order, prize);
+                    }
+                    try {
+                        awardFulfillmentPort.saveUserAwardRecord(UserAwardRecordEntity.builder()
+                                .userId(order.getUserId()).activityId(order.getActivityId()).strategyId(order.getStrategyId())
+                                .orderId(order.getOrderId()).awardId(prize.getAwardId()).awardTitle(prize.getAwardTitle())
+                                .awardTime(order.getOrderTime()).awardState(AwardStateVO.create).awardConfig(prize.getAwardConfig()).build());
+                    } catch (Exception e) {
+                        if (!pools.awardPersisted(order)) throw e;
+                    }
+                }
+                if (prize == null) throw new IllegalStateException("Persisted pool award has no immutable snapshot");
+                try {
+                    strategyRepository.confirmAwardStockReservation(prize.getStockReservation());
+                } catch (Exception e) {
+                    strategyStockConfirmCompensationPort.enqueuePendingConfirm(order.getUserId(), prize.getStockReservation());
+                }
+                pools.complete(order);
+                return ActivityDrawResponseEntity.builder().awardId(prize.getAwardId()).awardTitle(prize.getAwardTitle())
+                        .awardIndex(prize.getSort()).orderId(order.getOrderId())
+                        .rewardCredit(new java.math.BigDecimal(prize.getAwardConfig().split(",")[0])).build();
+            } catch (Exception e) {
+                if (e instanceof AppException app && ResponseCode.POOL_STOCK_EXHAUSTED.getCode().equals(app.getCode()))
+                    pools.fail(order, prize);
+                // Unknown DB/RPC outcomes keep the original quota, stock and budget until facts are known.
+                throw e;
+            }
         }
     }
 

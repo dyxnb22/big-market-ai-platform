@@ -19,7 +19,12 @@ CREATE PROCEDURE `ensure_bounded_retry_column`(
     IN p_schema VARCHAR(64), IN p_table VARCHAR(64), IN p_column VARCHAR(64), IN p_definition TEXT
 )
 BEGIN
-    IF NOT EXISTS (
+    -- Fresh initialization creates chat_credit_session later in z-reconcile-tables.sql.
+    -- Its complete CREATE already includes these columns; only alter existing tables.
+    IF EXISTS (
+        SELECT 1 FROM information_schema.tables
+        WHERE table_schema = p_schema AND table_name = p_table
+    ) AND NOT EXISTS (
         SELECT 1 FROM information_schema.columns
         WHERE table_schema = p_schema AND table_name = p_table AND column_name = p_column
     ) THEN

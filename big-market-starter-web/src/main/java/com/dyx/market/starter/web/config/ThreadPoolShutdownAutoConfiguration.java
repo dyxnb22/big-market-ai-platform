@@ -8,6 +8,7 @@ import org.springframework.context.annotation.Configuration;
 
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.List;
 
 /**
  * 线程池优雅关闭自动配置，应用退出时等待任务完成后关闭 {@link ThreadPoolExecutor}。
@@ -18,18 +19,21 @@ import java.util.concurrent.TimeUnit;
 public class ThreadPoolShutdownAutoConfiguration {
 
     @Bean
-    public DisposableBean threadPoolExecutorShutdownHook(ThreadPoolExecutor threadPoolExecutor) {
+    public DisposableBean threadPoolExecutorShutdownHook(List<ThreadPoolExecutor> threadPools) {
         return () -> {
-            threadPoolExecutor.shutdown();
+            threadPools.forEach(ThreadPoolExecutor::shutdown);
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
             try {
-                if (!threadPoolExecutor.awaitTermination(30, TimeUnit.SECONDS)) {
-                    threadPoolExecutor.shutdownNow();
+                for (ThreadPoolExecutor pool : threadPools) {
+                    if (!pool.awaitTermination(Math.max(0, deadline - System.nanoTime()), TimeUnit.NANOSECONDS)) {
+                        pool.shutdownNow();
+                    }
                 }
             } catch (InterruptedException e) {
-                threadPoolExecutor.shutdownNow();
+                threadPools.forEach(ThreadPoolExecutor::shutdownNow);
                 Thread.currentThread().interrupt();
             }
-            log.info("ThreadPoolExecutor shut down gracefully");
+            log.info("{} ThreadPoolExecutor pools shut down gracefully", threadPools.size());
         };
     }
 }

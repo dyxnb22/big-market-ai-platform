@@ -7,6 +7,8 @@ public final class OperationalAuthConstants {
 
     public static final String AUTH_PASSED_ATTR = "operationalAuthPassed";
 
+    public static final String OPERATOR_ATTR = "operationalOperator";
+
     private OperationalAuthConstants() {
     }
 }

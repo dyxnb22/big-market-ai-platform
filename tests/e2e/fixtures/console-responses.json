@@ -1,0 +1,29 @@
+{
+  "/auth/verify": {"userId": "demo-user"},
+  "/auth/me": {"userId": "demo-user", "loginName": "demo-user", "status": "active", "roles": ["USER"], "sessionVersion": 1},
+  "/auth/registration": {"enabled": false},
+  "/auth/login": {"token": "console-preview-fixture", "userId": "demo-user"},
+  "/auth/logout": null,
+  "/raffle/activity/query_stage_activity_id": 100402,
+  "/admin/config/public/display": {"title": "秋日积分活动", "state": "online", "copy": "参与轮盘，获得本期活动奖励。", "chatbotEnabled": true},
+  "/raffle/activity/query_user_activity_account_by_token": {"totalCountSurplus": 8, "dayCountSurplus": 3},
+  "/raffle/activity/query_user_credit_account_by_token": 128,
+  "/raffle/activity/query_sku_product_list_by_activity_id": [{"sku": 10040201, "productAmount": 10, "stockCountSurplus": 25}],
+  "/raffle/strategy/query_raffle_award_list_by_token": [{"awardId": 101, "awardTitle": "随机积分"}, {"awardId": 102, "awardTitle": "5 次抽奖机会"}, {"awardId": 103, "awardTitle": "活动纪念奖"}, {"awardId": 104, "awardTitle": "积分奖励"}],
+  "/raffle/activity/query_user_award_record_by_token": [{"awardTitle": "随机积分", "awardState": "completed", "awardTime": "2026-10-03T00:20:00Z"}],
+  "/raffle/activity/query_user_credit_order_by_token": [
+    {"orderId": "credit-demo-01", "tradeName": "AI 对话消耗", "tradeType": "reverse", "tradeAmount": 7, "createTime": "2026-10-03T00:30:00Z"},
+    {"orderId": "credit-demo-02", "tradeName": "每日签到奖励", "tradeType": "forward", "tradeAmount": 20, "createTime": "2026-10-03T00:10:00Z"},
+    {"orderId": "credit-demo-03", "tradeName": "积分兑换", "tradeType": "reverse", "tradeAmount": 10, "createTime": "2026-10-02T08:15:00Z"}
+  ],
+  "/rewards/sign-in": {"signedToday": false, "canClaim": true, "rewardState": "available", "rewardMinCredit": 15, "rewardMaxCredit": 25, "holdingThreshold": 1000, "message": "今日签到可领取 15–25 积分，到账以领取记录为准。"},
+  "/rewards/sign-in/history": {"items": [{"signDate": "20261002", "rewardState": "delivered", "rewardCredit": 20, "grantedCredit": 20}, {"signDate": "20261001", "rewardState": "dispatching", "rewardCredit": 18, "grantedCredit": null, "canClaim": true}]},
+  "/rewards/first-draw": {"title": "首次参与抽奖", "state": "available", "rewardCredit": 30, "canClaim": true, "progressCount": 1, "progressTarget": 1, "progressState": "achieved", "message": "首次参与已经确认，可申请一次奖励。"},
+  "/rewards/activities": [{"activityId": 900000001, "title": "秋日限时积分抽奖", "description": "每人最多参与 3 次，随机奖励首次中奖后确定。", "state": "PUBLISHED", "sku": 900000001, "opensAt": "2020-01-01T00:00:00Z", "closesAt": "2099-10-10T15:59:59Z", "perUserLimit": 3, "perDayLimit": 3, "entryCredit": 10, "maximumCredit": 900, "heldCredit": 500, "usedCredit": 100, "prizes": [{"title": "随机积分", "stock": 20, "allocated": 4, "minimumCredit": 15, "maximumCredit": 25, "probability": 0.3}, {"title": "参与积分", "stock": 40, "allocated": 8, "minimumCredit": 5, "maximumCredit": 5, "probability": 0.7}]}],
+  "/rewards/activities/history": [{"activityId": 900000001, "orderId": "order-demo-01", "requestId": "request-demo-01", "title": "秋日限时积分抽奖", "state": "STORED", "awardTitle": "随机积分", "rewardCredit": 17, "message": "中奖金额已确定，积分正在发放或等待确认"}],
+  "/chatbot/pricing": {"available": true, "replyMode": "remote", "model": "deepseek-chat", "priceMode": "fixed", "quotedCredit": 7},
+  "/chatbot/usage-bills": {"items": [
+    {"invocationId": "invocation-demo-01", "requestId": "request-demo-01", "provider": "deepseek", "model": "deepseek-chat", "priceMode": "fixed", "priceVersion": "fixture-v1", "quotedCredit": 7, "netCredit": 7, "chargedCredit": 7, "refundedCredit": 0, "invocationState": "succeeded", "billingState": "settled", "debitBusinessNo": "chat_demo_request01", "refundBusinessNo": "chat_refund_demo_request01", "createTime": "2026-10-03T00:30:00Z"},
+    {"invocationId": "invocation-demo-02", "requestId": "request-demo-02", "provider": "deepseek", "model": "deepseek-chat", "priceMode": "fixed", "priceVersion": "fixture-v1", "quotedCredit": 7, "netCredit": null, "chargedCredit": 7, "refundedCredit": null, "invocationState": "calling", "billingState": "charged", "message": "上游调用结果尚未确认，请继续查询原账单。", "createTime": "2026-10-03T00:25:00Z"}
+  ], "nextCursor": "19"}
+}

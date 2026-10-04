@@ -14,7 +14,7 @@
 
 services:
 
-  # ─────────────────── 轻量服务（不依赖数据库/Redis） ──────────────────
+  # ─────────────────── 认证服务（账号表 + Redis Token 吊销） ────────────
 
   big-market-auth-service:
     build:
@@ -28,10 +28,23 @@ services:
     ports:
       - "8081:8081"
     environment:
+      - AUTH_KEYS_STORAGE_ENABLED=${AUTH_KEYS_STORAGE_ENABLED:-false}
+      - AUTH_KEYS_ENABLED=${AUTH_KEYS_ENABLED:-false}
+      - PLATFORM_GROWTH_STORAGE_ENABLED=${PLATFORM_GROWTH_STORAGE_ENABLED:-false}
+      - HTTP_SECURITY_ENABLED=${HTTP_SECURITY_ENABLED:-true}
       - SERVER_PORT=8081
+      - APP_INTERNAL_RPC_TOKEN=${APP_INTERNAL_RPC_TOKEN:-big-market-internal-dev}
+      - AUTH_SESSION_CHECK_ENABLED=${AUTH_SESSION_CHECK_ENABLED:-true}
+      - AUTH_SERVICE_URL=http://big-market-auth-service:8081
+      - AUTH_REGISTRATION_ENABLED=${AUTH_REGISTRATION_ENABLED:-false}
+      - AUTH_SEED_ADMIN_USER_IDS=${AUTH_SEED_ADMIN_USER_IDS:-${ADMIN_USER_IDS:-admin}}
       - SPRING_PROFILES_ACTIVE=docker
       - JWT_SECRET=${JWT_SECRET:-change-me-in-docker-dev-only}
-      - APP_AUTH_DEV_USERS=${APP_AUTH_DEV_USERS:-xiaofuge:demo,admin:admin}
+      - APP_AUTH_SEED_USERS=${APP_AUTH_SEED_USERS:-xiaofuge:demo,admin:admin}
+      - MYSQL_HOST=mysql
+      - MYSQL_PORT=3306
+      - MYSQL_USER=${MYSQL_USER:-root}
+      - MYSQL_PASS=${MYSQL_ROOT_PASSWORD:-123456}
       - API_VERSION=v1
       - CROSS_ORIGIN=*
       - REDIS_HOST=redis
@@ -58,7 +71,11 @@ services:
     ports:
       - "8082:8082"
     environment:
+      - HTTP_SECURITY_ENABLED=${HTTP_SECURITY_ENABLED:-true}
       - SERVER_PORT=8082
+      - APP_INTERNAL_RPC_TOKEN=${APP_INTERNAL_RPC_TOKEN:-big-market-internal-dev}
+      - AUTH_SESSION_CHECK_ENABLED=${AUTH_SESSION_CHECK_ENABLED:-true}
+      - AUTH_SERVICE_URL=http://big-market-auth-service:8081
       - SPRING_PROFILES_ACTIVE=docker
       - JWT_SECRET=${JWT_SECRET:-change-me-in-docker-dev-only}
       - ADMIN_TOKEN=${ADMIN_TOKEN:-admin-dev-token}
@@ -100,7 +117,18 @@ services:
     ports:
       - "8084:8084"
     environment:
+      - AI_INVOCATIONS_STORAGE_ENABLED=${AI_INVOCATIONS_STORAGE_ENABLED:-false}
+      - AI_INVOCATIONS_ENABLED=${AI_INVOCATIONS_ENABLED:-false}
+      - AI_TOOLS_ENABLED=${AI_TOOLS_ENABLED:-false}
+      - AI_CONTROLLED_PROVIDER_ENABLED=${AI_CONTROLLED_PROVIDER_ENABLED:-false}
+      - PLATFORM_RESOURCE_MASTER_KEY=${PLATFORM_RESOURCE_MASTER_KEY:-}
+      - HTTP_SECURITY_ENABLED=${HTTP_SECURITY_ENABLED:-true}
+      - AI_PROVIDER_KEY=${AI_PROVIDER_KEY:-${DEEPSEEK_API_KEY:-}}
+      - REGISTRY_ADDRESS=nacos://nacos:8848
       - SERVER_PORT=8084
+      - APP_INTERNAL_RPC_TOKEN=${APP_INTERNAL_RPC_TOKEN:-big-market-internal-dev}
+      - AUTH_SESSION_CHECK_ENABLED=${AUTH_SESSION_CHECK_ENABLED:-true}
+      - AUTH_SERVICE_URL=http://big-market-auth-service:8081
       - SPRING_PROFILES_ACTIVE=docker
       - JWT_SECRET=${JWT_SECRET:-change-me-in-docker-dev-only}
       - APP_JWT_SECRET=${JWT_SECRET:-change-me-in-docker-dev-only}
@@ -145,12 +173,27 @@ services:
     ports:
       - "8083:8083"
     environment:
+      - PLATFORM_GROWTH_STORAGE_ENABLED=${PLATFORM_GROWTH_STORAGE_ENABLED:-false}
+      - PLATFORM_GAME_ENABLED=${PLATFORM_GAME_ENABLED:-false}
+      - PLATFORM_RESOURCE_MASTER_KEY=${PLATFORM_RESOURCE_MASTER_KEY:-}
+      - HTTP_SECURITY_ENABLED=${HTTP_SECURITY_ENABLED:-true}
       - SERVER_PORT=8083
+      - APP_INTERNAL_RPC_TOKEN=${APP_INTERNAL_RPC_TOKEN:-big-market-internal-dev}
+      - AUTH_SESSION_CHECK_ENABLED=${AUTH_SESSION_CHECK_ENABLED:-true}
+      - AUTH_SERVICE_URL=http://big-market-auth-service:8081
       - SPRING_PROFILES_ACTIVE=docker
       - JWT_SECRET=${JWT_SECRET:-change-me-in-docker-dev-only}
       - ADMIN_TOKEN=${ADMIN_TOKEN:-admin-dev-token}
       - API_VERSION=v1
       - CROSS_ORIGIN=*
+      - REWARD_EXPANSION_STORAGE_ENABLED=${REWARD_EXPANSION_STORAGE_ENABLED:-false}
+      - REWARD_EXPANSION_ENABLED=${REWARD_EXPANSION_ENABLED:-false}
+      - REWARD_TASK_STORAGE_ENABLED=${REWARD_TASK_STORAGE_ENABLED:-false}
+      - REWARD_TASK_EVENTS_ENABLED=${REWARD_TASK_EVENTS_ENABLED:-false}
+      - ACTIVITY_POOL_STORAGE_ENABLED=${ACTIVITY_POOL_STORAGE_ENABLED:-false}
+      - ACTIVITY_POOL_ENABLED=${ACTIVITY_POOL_ENABLED:-false}
+      - REWARD_SIGN_IN_MODE=${REWARD_SIGN_IN_MODE:-legacy}
+      - REWARD_SIGN_IN_CUTOVER_DAY=${REWARD_SIGN_IN_CUTOVER_DAY:-}
       # 通过容器名连接现有基础设施（位于同一个 Docker 网络）
       - MYSQL_HOST=mysql
       - MYSQL_PORT=3306
@@ -205,6 +248,8 @@ services:
     ports:
       - "8085:8085"
     environment:
+      - PLATFORM_ASSETS_RECOVERY_ENABLED=${PLATFORM_ASSETS_RECOVERY_ENABLED:-false}
+      - PLATFORM_WORKFLOWS_RECOVERY_ENABLED=${PLATFORM_WORKFLOWS_RECOVERY_ENABLED:-false}
       - SERVER_PORT=8085
       - SPRING_PROFILES_ACTIVE=docker
       - MYSQL_HOST=mysql
@@ -250,6 +295,7 @@ services:
     ports:
       - "8086:8086"
     environment:
+      - ACCOUNT_ASSETS_STORAGE_ENABLED=${ACCOUNT_ASSETS_STORAGE_ENABLED:-false}
       - SERVER_PORT=8086
       - SPRING_PROFILES_ACTIVE=docker
       - MYSQL_HOST=mysql
@@ -289,6 +335,10 @@ services:
     ports:
       - "8080:8080"
     environment:
+      - GATEWAY_RATE_LIMITER_SHARED=${GATEWAY_RATE_LIMITER_SHARED:-false}
+      - GATEWAY_RATE_LIMITER_ENABLED=${GATEWAY_RATE_LIMITER_ENABLED:-false}
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
       - SERVER_PORT=8080
       - SPRING_PROFILES_ACTIVE=docker
       - AUTH_SERVICE_HOST=big-market-auth-service

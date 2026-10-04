@@ -32,10 +32,11 @@ flowchart TD
 
 ## 机制 1：活动装配和策略预热
 
-- Business meaning: 运营把活动/策略配置加载进缓存，减少抽奖时 DB 压力。
-- Code location: `RaffleActivityController.armory`、`ActivityArmory`、`StrategyArmoryDispatch`。
-- Data read/write: 活动、SKU、策略、奖品、规则表；Redis 缓存。
-- Risk: 装配接口未在 controller 层发现用户鉴权；是否允许公开调用取决于网关/部署侧控制。
+- 作用：运营把活动与策略配置加载进缓存，减少抽奖时的数据库访问。
+- 代码：`RaffleActivityController.armory`、`ActivityArmory`、`StrategyArmoryDispatch`。
+- 数据：活动、SKU、策略、奖品、规则表和 Redis 缓存。
+- 鉴权：Controller 不重复写鉴权逻辑；market-service 的
+  `OperationalAuthInterceptor` 保护活动/策略 armory，要求 `X-Admin-Token` 或管理员 JWT。
 
 ```mermaid
 flowchart TD
@@ -48,10 +49,10 @@ flowchart TD
 
 ## 机制 2：签到返利
 
-- Business meaning: 用户每天签到获得积分或 SKU 返利。
-- Code location: `RaffleActivityController.calendarSignRebate`、`BehaviorRebateService`、`BehaviorRebateRepository`、`RebateMessageConsumer`。
-- Data written: `user_behavior_rebate_order`、task/outbox、`user_credit_account` 或活动额度相关表。
-- Idempotency: `outBusinessNo=yyyyMMdd`；重复签到返回已签到。
+- 作用：用户每天签到获得积分或 SKU 返利。
+- 代码：`RaffleActivityController.calendarSignRebate`、`BehaviorRebateService`、`BehaviorRebateRepository`、`RebateMessageConsumer`。
+- 数据：`user_behavior_rebate_order`、task/outbox、`user_credit_account` 或活动额度表。
+- 幂等：`outBusinessNo=yyyyMMdd`；重复签到返回已签到。
 
 ```mermaid
 stateDiagram-v2
@@ -65,10 +66,10 @@ stateDiagram-v2
 
 ## 机制 3：积分兑换抽奖次数
 
-- Business meaning: 用户用积分购买活动 SKU，得到额外抽奖额度。
-- Code location: `RaffleActivityController.creditPayExchangeSku`、`ActivityQuotaOrderSupport.doSaveCreditPayOrder`、`CreditRepository.saveUserCreditTradeOrder`、`CreditAdjustSuccessConsumer`。
-- Data written: 活动订单、积分订单、账户额度。
-- Failure branch: 积分明确拒绝会按兑换业务号幂等恢复 SKU 预占（同步处理 Redis、待落账队列和 MySQL ledger）；未知结果保留订单等待对账，发货失败依赖 MQ/XXL 补偿。
+- 作用：用户用积分购买活动 SKU，增加抽奖额度。
+- 代码：`RaffleActivityController.creditPayExchangeSku`、`ActivityQuotaOrderSupport.doSaveCreditPayOrder`、`CreditRepository.saveUserCreditTradeOrder`、`CreditAdjustSuccessConsumer`。
+- 数据：活动订单、积分订单、账户额度。
+- 失败：积分明确拒绝时按业务号幂等恢复 SKU 预占；结果未知时保留订单等待对账，发货失败由 MQ/XXL 补偿。
 
 ```mermaid
 flowchart TD
@@ -84,10 +85,10 @@ flowchart TD
 
 ## 机制 4：抽奖
 
-- Business meaning: 用户消耗一次活动额度，按策略和规则抽出奖品。
-- Code location: `RaffleApplicationService.executeDraw`、`AbstractRaffleActivityPartake`、`DefaultRaffleStrategy`、`AwardRepository.saveUserAwardRecord`。
+- 作用：用户消耗一次活动额度，按策略和规则抽出奖品。
+- 代码：`RaffleApplicationService.executeDraw`、`AbstractRaffleActivityPartake`、`DefaultRaffleStrategy`、`AwardRepository.saveUserAwardRecord`。
 - Business validations: 活动状态 open、活动日期、额度足够、抽奖单未使用。
-- State transition: `user_raffle_order` 从 create 到 used；失败时补偿为 failed 或回滚额度。
+- 状态：`user_raffle_order` 从 create 变为 used；失败时标记 failed 或回滚额度。
 
 ```mermaid
 stateDiagram-v2
@@ -100,16 +101,16 @@ stateDiagram-v2
 
 ## 机制 5：发奖
 
-- Business meaning: 抽中奖品后异步完成奖品发放。
-- Code location: `AwardRepository.saveUserAwardRecord`、`SendAwardConsumer`（**message-job**）、`AwardService.distributeAward`、`AwardCreditGrantSupport` / `DispatchCreditAwardTaskJob`。
-- Data written: `user_award_record`、shared `task` outbox、默认 Docker 下积分奖另写 `credit_award_task`；或外部 OpenAI 额度。
-- Async: `send_award` MQ → message-job 消费。
-- Risk: 外部 OpenAI 额度网关失败依赖异常和任务补偿；`award_state=completed` 不单独证明账户已入账。权威细节：[`docs/data-and-outbox.md`](../data-and-outbox.md)。
-- 用户可见性: 用户中心「最近抽奖」经 `query_user_award_record_by_token` 读服务端
-  `user_award_record` 并展示 `award_state`（发放中/已到账/发放失败），
-  「积分流水」经 `query_user_credit_order_by_token` 读 `user_credit_order`——
-  正好把本图的异步最终一致性过程可视化：抽完立即出现「发放中」，
-  outbox 派发入账后变为「已到账」并出现对应积分流水。
+- 作用： 抽中奖品后异步完成奖品发放。
+- 代码： `AwardRepository.saveUserAwardRecord`、`SendAwardConsumer`（**message-job**）、`AwardService.distributeAward`、`AwardCreditGrantSupport` / `DispatchCreditAwardTaskJob`。
+- 数据： `user_award_record`、shared `task` outbox、默认 Docker 下积分奖另写 `credit_award_task`；或外部 OpenAI 额度。
+- 异步： `send_award` MQ → message-job 消费。
+- 边界： 外部 OpenAI 额度网关失败依赖异常和任务补偿；`award_state=completed` 不单独证明账户已入账。权威细节：[`docs/data-and-outbox.md`](../data-and-outbox.md)。
+- 用户可见性: 工作台「活动与奖励」中的最近抽奖经 `query_user_award_record_by_token`
+  读 `user_award_record` 并展示发放中／发放已接管／发放失败。
+  completed 仅证明持久接管，不能单独宣称积分已到账；「钱包与流水」经
+  `query_user_credit_order_by_token` 读账户的 `user_credit_order`，最终入账还需核对
+  原 outbox 与对应交易。扩展奖励的“已到账”由 account 操作凭据确认。
 
 ```mermaid
 flowchart TD
@@ -121,25 +122,27 @@ flowchart TD
     F --> G["account RPC 入账"]
     D -->|积分 + outbox 关闭| H["直接写用户积分账户"]
     D -->|OpenAI额度| I["调用外部额度网关"]
-    G --> J["user_award_record\naward_state=completed"]
+    E --> J["user_award_record\naward_state=completed\n表示已被发奖流程持久化接管"]
     H --> J
     I --> J
+    G --> K["user_credit_order / balance\n才证明积分账户效果"]
 ```
 
 ## 机制 6：运营上架和查询
 
-- Business meaning: 管理员查询 ES 中的抽奖订单、查询上架列表、将 `raffle_activity_stage` 从 `create` 改为 `active` 并触发活动装配（`armory`）。**armory 需管理员凭证**（`OperationalAuthInterceptor`）。
-- Code location: `ErpOperateController`、`RaffleActivityStageService`、`ESUserRaffleOrderRepository`。
-- Auth: `X-Admin-Token` 或管理员 JWT。
-- Data read/write: ES 查询、`raffle_activity_stage` 状态更新（`create` / `active` / `expire`）。活动本身的开闭状态在 `raffle_activity.state`（`create` / `open` / `close` / `restart`），与上架表状态是两套字段。
+- 作用：管理员查询 ES 订单、查看上架列表，并把 `raffle_activity_stage` 从 `create` 改为 `active` 后触发 armory。
+- 代码：`ErpOperateController`、`RaffleActivityStageService`、`ESUserRaffleOrderRepository`。
+- 鉴权：`X-Admin-Token` 或管理员 JWT。
+- 数据：ES 查询和 `raffle_activity_stage` 状态。活动开闭状态位于 `raffle_activity.state`，两者不要混淆。
 - ES 同步原理见 [17-canal-es-sync.md](17-canal-es-sync.md)。
 
 ## 机制 7：AI Chat 积分消费
 
-- Business meaning: 用户使用 AI Chat 前扣积分，AI 调用失败退还积分。
-- Code location: `ChatbotController.ask`、`RaffleActivityController.chatCreditDeductByToken`、`chatCreditRefundByToken`。
-- Data written: user credit order/account。
-- Idempotency: requestId 映射为 `chat_{requestId}` 和 `chat_refund_{requestId}`。
+- 作用：用户使用 AI Chat 前扣积分，AI 调用失败则退款。
+- 代码：`ChatbotController.ask`、`RaffleActivityController.chatCreditDeductByToken`、`InternalChatCreditController.chatCreditRefundByToken`。
+- 数据：积分账户、积分流水和 `chat_credit_session`。
+- 幂等：requestId 与用户共同组成 `chat_{userId}_{requestId}` 和
+  `chat_refund_{userId}_{requestId}`，避免不同用户使用相同 requestId 时冲突。
 
 ```mermaid
 flowchart TD

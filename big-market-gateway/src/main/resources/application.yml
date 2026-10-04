@@ -1,4 +1,9 @@
 spring:
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
   config:
     name: big-market-gateway
   profiles:
@@ -17,6 +22,7 @@ logging:
 # 开发环境基本不限制；生产/Docker 环境通过环境变量或 Profile 覆盖为更严格的配置。
 gateway:
   rate-limiter:
+    shared: ${GATEWAY_RATE_LIMITER_SHARED:false}
     enabled: ${GATEWAY_RATE_LIMITER_ENABLED:false}
     replenish-rate: ${GATEWAY_RATE_LIMITER_REPLENISH:100}
     burst-capacity: ${GATEWAY_RATE_LIMITER_BURST:200}

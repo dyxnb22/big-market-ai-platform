@@ -4,6 +4,10 @@ spring:
     exclude:
       - org.springframework.boot.autoconfigure.amqp.RabbitAutoConfiguration
 
+token-revocation:
+  redis:
+    enabled: true
+
 chatbot:
   gateway-url: ${CHATBOT_GATEWAY_URL:http://big-market-gateway:8080}
 

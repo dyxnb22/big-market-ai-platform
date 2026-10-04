@@ -29,6 +29,13 @@ public abstract class AbstractRaffleActivityPartake implements IRaffleActivityPa
     }
 
     @Override
+    public void createAcceptedOrder(UserRaffleOrderEntity order) {
+        CreatePartakeOrderAggregate aggregate = doFilterAccount(order.getUserId(), order.getActivityId(), order.getOrderTime());
+        aggregate.setUserRaffleOrderEntity(order);
+        doSaveAcceptedPartakeOrder(aggregate);
+    }
+
+    @Override
     public UserRaffleOrderEntity createOrder(String userId, Long activityId) {
         return createOrder(PartakeRaffleActivityEntity.builder()
                 .userId(userId)
@@ -97,6 +104,10 @@ public abstract class AbstractRaffleActivityPartake implements IRaffleActivityPa
      */
     protected void doSavePartakeOrder(CreatePartakeOrderAggregate aggregate) {
         activityRepository.saveCreatePartakeOrderAggregate(aggregate);
+    }
+
+    protected void doSaveAcceptedPartakeOrder(CreatePartakeOrderAggregate aggregate) {
+        doSavePartakeOrder(aggregate);
     }
 
 }

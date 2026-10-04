@@ -18,6 +18,11 @@ import java.math.BigDecimal;
  */
 public interface IActivityAccountPort {
 
+    /** Pool callers have a durable intent; ambiguous local writes must retain that intent. */
+    default void saveAcceptedPartakeOrder(com.dyx.market.domain.activity.model.aggregate.CreatePartakeOrderAggregate aggregate) {
+        savePartakeOrder(aggregate);
+    }
+
     /**
      * 同步扣减总/月/日配额。
      *

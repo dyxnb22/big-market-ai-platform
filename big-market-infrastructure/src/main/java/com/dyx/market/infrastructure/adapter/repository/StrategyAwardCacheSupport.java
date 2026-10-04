@@ -154,13 +154,19 @@ public class StrategyAwardCacheSupport {
     /**
      * 预占奖品库存：DECR + lock，不落库队列；确认后再入队。
      */
+    public StrategyAwardStockKeyVO reserveFallbackStock(Long strategyId, Integer awardId, Date endDateTime, String reservationId) {
+        strategyAwardStockDecrementLedgerDao.resetUnallocatedReservation(StrategyAwardStockDecrementLedger.builder()
+                .reservationId(reservationId).strategyId(strategyId).awardId(awardId).build());
+        return reserveStock(strategyId, awardId, endDateTime, reservationId);
+    }
+
     public StrategyAwardStockKeyVO reserveStock(Long strategyId, Integer awardId, Date endDateTime, String reservationId) {
-        String cacheKey = Constants.RedisKey.STRATEGY_AWARD_COUNT_KEY + strategyId + Constants.UNDERLINE + awardId;
         if (reservationId == null || reservationId.trim().isEmpty()) {
             throw new IllegalArgumentException("reservationId is required for finite award stock");
         }
         StrategyAwardStockDecrementLedger existing = strategyAwardStockDecrementLedgerDao.queryByReservationId(reservationId);
         if (existing != null) {
+            if (!strategyId.equals(existing.getStrategyId())) throw new IllegalStateException("Stock reservation belongs to another strategy");
             if ("released".equals(existing.getStatus())) {
                 return null;
             }
@@ -171,6 +177,7 @@ public class StrategyAwardCacheSupport {
             strategyId = existing.getStrategyId();
             awardId = existing.getAwardId();
         }
+        String cacheKey = Constants.RedisKey.STRATEGY_AWARD_COUNT_KEY + strategyId + Constants.UNDERLINE + awardId;
         final Long ledgerStrategyId = strategyId;
         final Integer ledgerAwardId = awardId;
         if (existing == null) {
@@ -308,8 +315,8 @@ public class StrategyAwardCacheSupport {
                             + "if ARGV[1] ~= '' then redis.call('del', ARGV[1]); end; return 1; "
                             + "end; return 0;",
                     RScript.ReturnType.INTEGER,
-                    java.util.Collections.singletonList("stock_release:" + reservation.getReservationId()),
-                    cacheKey, lockKey);
+                    java.util.Arrays.asList("stock_release:" + reservation.getReservationId(), cacheKey),
+                    lockKey);
             strategyAwardStockDecrementLedgerDao.updateStatusReleased(reservation.getReservationId());
             return;
         }

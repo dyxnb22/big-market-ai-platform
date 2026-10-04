@@ -49,6 +49,13 @@
         where reservation_id = #{reservationId} and status = 'reserved' and lock_surplus is null
     </update>
 
+    <update id="resetUnallocatedReservation" parameterType="com.dyx.market.infrastructure.dao.po.StrategyAwardStockDecrementLedger">
+        update strategy_award_stock_decrement_ledger
+        set award_id = #{awardId}, status = 'reserved', update_time = now()
+        where reservation_id = #{reservationId} and strategy_id = #{strategyId}
+          and status = 'released' and lock_surplus is null
+    </update>
+
     <update id="updateStatusApplied">
         update strategy_award_stock_decrement_ledger
         set status = 'applied', update_time = now()

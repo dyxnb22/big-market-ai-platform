@@ -231,6 +231,29 @@ public class StrategyAwardCacheSupportTest {
         verify(strategyAwardDao).updateStrategyAwardStock(any());
     }
 
+    @Test
+    public void replayUsesTheOriginalAwardRatherThanTheNewRandomCandidate() {
+        when(strategyAwardStockDecrementLedgerDao.queryByReservationId(ORDER_ID)).thenReturn(
+                StrategyAwardStockDecrementLedger.builder().strategyId(STRATEGY_ID).awardId(102)
+                        .reservationId(ORDER_ID).lockSurplus(3L).status("reserved").build());
+        StrategyAwardStockKeyVO reservation = support.reserveStock(STRATEGY_ID, AWARD_ID, null, ORDER_ID);
+        assertEquals(Integer.valueOf(102), reservation.getAwardId());
+        verify(redisService, never()).decr(anyString());
+    }
+
+    @Test
+    public void fallbackReusesTheUnallocatedLedgerBeforeDecrementing() {
+        when(strategyAwardStockDecrementLedgerDao.queryByReservationId(ORDER_ID)).thenReturn(
+                StrategyAwardStockDecrementLedger.builder().strategyId(STRATEGY_ID).awardId(102)
+                        .reservationId(ORDER_ID).status("reserved").build());
+        String fallbackKey = com.dyx.market.types.common.Constants.RedisKey.STRATEGY_AWARD_COUNT_KEY + STRATEGY_ID + "_102";
+        when(redisService.decr(fallbackKey)).thenReturn(0L);
+        when(redisService.setNx(fallbackKey + "_0")).thenReturn(true);
+        assertEquals(Integer.valueOf(102), support.reserveFallbackStock(STRATEGY_ID, 102, null, ORDER_ID).getAwardId());
+        verify(strategyAwardStockDecrementLedgerDao).resetUnallocatedReservation(argThat(l -> ORDER_ID.equals(l.getReservationId()) && l.getAwardId() == 102));
+        verify(redisService, never()).decr(cacheKey);
+    }
+
     private static StrategyAwardStockKeyVO buildReservation() {
         return StrategyAwardStockKeyVO.builder()
                 .strategyId(STRATEGY_ID)

@@ -1,4 +1,8 @@
 const { test, expect } = require("@playwright/test");
+const DEMO_USER_ID = process.env.DEMO_USER_ID || "xiaofuge";
+const DEMO_USER_PASSWORD = process.env.DEMO_USER_PASSWORD || "demo";
+const DEMO_ADMIN_USER_ID = process.env.DEMO_ADMIN_USER_ID || "admin";
+const DEMO_ADMIN_PASSWORD = process.env.DEMO_ADMIN_PASSWORD || "admin";
 
 function collectClientErrors(page) {
   const errors = [];
@@ -25,7 +29,7 @@ async function expectNoClientErrors(errors) {
   expect(errors, errors.join("\n")).toEqual([]);
 }
 
-async function loginUser(page, userId = "xiaofuge", password = "demo") {
+async function loginUser(page, userId = DEMO_USER_ID, password = DEMO_USER_PASSWORD) {
   await page.goto("/login.html");
   await page.locator("#userIdInput").fill(userId);
   await page.locator("#passwordInput").fill(password);
@@ -36,8 +40,8 @@ async function loginUser(page, userId = "xiaofuge", password = "demo") {
 
 async function loginAdmin(page) {
   await page.goto("/admin-login.html");
-  await page.locator("#adminUserIdInput").fill("admin");
-  await page.locator("#adminPasswordInput").fill("admin");
+  await page.locator("#adminUserIdInput").fill(DEMO_ADMIN_USER_ID);
+  await page.locator("#adminPasswordInput").fill(DEMO_ADMIN_PASSWORD);
   await page.locator("#adminLoginBtn").click();
   await expect(page).toHaveURL(/\/admin\.html/);
   await expect(page.locator("#adminUserBadge")).toContainText("admin");
@@ -71,7 +75,7 @@ test("user login validation, session refresh, and logout", async ({ page }) => {
   await expect(page.locator("#userNameBadge")).toContainText("xiaofuge");
 
   await page.locator("#userMenuBtn").click();
-  await expect(page.locator("#userCenterDrawer")).toHaveClass(/open/);
+  await expect(page.locator("#settingsPage")).toBeVisible();
   await page.locator("#logoutBtn").click();
   await expect(page.locator("#landingView")).toBeVisible({ timeout: 10000 });
 
@@ -94,7 +98,7 @@ test("admin access is isolated from normal users", async ({ page }) => {
 
   // 完成 admin 重定向后，用户仍可访问用户端页面。
   await page.locator("#userMenuBtn").click();
-  await expect(page.locator("#userCenterDrawer")).toHaveClass(/open/);
+  await expect(page.locator("#settingsPage")).toBeVisible();
 
   // 携带普通用户令牌访问管理员登录页时只显示提示并停留在当前页（不清除令牌）。
   await page.goto("/admin-login.html");
@@ -169,22 +173,22 @@ test("login redirect param only allows same-origin destinations", async ({ page 
 
   // 相对的同源路径应被接受。
   await page.goto("/login.html?redirect=./index.html?from=login");
-  await page.locator("#userIdInput").fill("xiaofuge");
-  await page.locator("#passwordInput").fill("demo");
+  await page.locator("#userIdInput").fill(DEMO_USER_ID);
+  await page.locator("#passwordInput").fill(DEMO_USER_PASSWORD);
   await page.locator("#loginBtn").click();
   await expect(page).toHaveURL(/\/index\.html\?from=login/);
 
   // 使用产品注销路径，使重置过程与真实用户会话执行相同的清理，
   // 避免存储清理与页面跳转发生竞态。
   await page.locator("#userMenuBtn").click();
-  await expect(page.locator("#userCenterDrawer")).toHaveClass(/open/);
+  await expect(page.locator("#settingsPage")).toBeVisible();
   await page.locator("#logoutBtn").click();
   await expect(page.locator("#landingView")).toBeVisible();
 
   // 外部 URL 参数会被忽略，并回退到 index.html。
   await page.goto("/login.html?redirect=http://evil.com");
-  await page.locator("#userIdInput").fill("xiaofuge");
-  await page.locator("#passwordInput").fill("demo");
+  await page.locator("#userIdInput").fill(DEMO_USER_ID);
+  await page.locator("#passwordInput").fill(DEMO_USER_PASSWORD);
   await page.locator("#loginBtn").click();
   await expect(page).toHaveURL(/\/index\.html/);
   await expectNoClientErrors(errors);
@@ -197,11 +201,11 @@ test("frontend assets are cache-safe and gateway API remains compatible", async 
 
   const html = await login.text();
   expect(html).not.toContain("__APP_VERSION__");
-  expect(html).not.toContain("v=4");
-  expect(html).toMatch(/config\.js\?v=\d+/);
-  expect(html).toMatch(/login\.js\?v=\d+/);
+  expect(html).not.toMatch(/[?&]v=4["'&\s>]/);
+  expect(html).toMatch(/config\.js\?v=[A-Za-z0-9_-]+/);
+  expect(html).toMatch(/login\.js\?v=[A-Za-z0-9_-]+/);
 
-  const configPath = html.match(/\.\/config\.js\?v=\d+/)[0].replace("./", "/");
+  const configPath = html.match(/\.\/config\.js\?v=[A-Za-z0-9_-]+/)[0].replace("./", "/");
   const config = await request.get(configPath);
   await expect(config).toBeOK();
   expect(config.headers()["cache-control"]).toContain("no-store");
@@ -211,7 +215,7 @@ test("frontend assets are cache-safe and gateway API remains compatible", async 
   const apiBase = new URL(baseURL);
   apiBase.port = "8080";
   const gatewayLogin = await request.post(apiBase.origin + "/api/v1/auth/login", {
-    data: { userId: "xiaofuge", password: "demo" }
+    data: { userId: DEMO_USER_ID, password: DEMO_USER_PASSWORD }
   });
   await expect(gatewayLogin).toBeOK();
   expect(await gatewayLogin.json()).toMatchObject({ code: "0000" });

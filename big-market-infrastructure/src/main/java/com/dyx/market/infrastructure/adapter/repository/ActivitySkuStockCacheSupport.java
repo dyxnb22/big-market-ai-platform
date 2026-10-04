@@ -54,8 +54,8 @@ public class ActivitySkuStockCacheSupport {
     private RedissonClient redissonClient;
 
     public void cacheActivitySkuStockCount(String cacheKey, Integer stockCount) {
-        if (redisService.isExists(cacheKey)) return;
-        redisService.setAtomicLong(cacheKey, stockCount);
+        // A single NX command preserves existing zero and partially consumed stock.
+        redissonClient.<String>getBucket(cacheKey, StringCodec.INSTANCE).setIfAbsent(stockCount.toString());
     }
 
     public boolean subtractionActivitySkuStock(Long sku, Long activityId, String cacheKey, Date endDateTime) {

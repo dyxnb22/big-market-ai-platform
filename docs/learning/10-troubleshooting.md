@@ -1,5 +1,7 @@
 # 10 常见问题与排查
 
+> **排查原则：** 先用业务键或 `traceId` 缩小范围，再读状态，最后才做恢复动作。每一步都记录“预期/实际/结论”，避免靠重启掩盖根因。
+
 ## 排查思路：从外到内
 
 ```text
@@ -17,7 +19,7 @@ Gateway 日志 → 目标 Service 日志 → Domain 日志 → 数据库/Redis �
 **排查路径：**
 
 1. 检查请求参数：`userId` 和 `password` 是否正确。
-2. 检查配置：`big-market-auth-service/src/main/resources/application.yml` 中 `app.auth.dev-users` 是否包含该用户。
+2. 查 `big_market.auth_user`：确认 `user_id` 存在、`status=active`；本地/验收的启动种子来自 Auth profile 的 `app.auth.seed-users`。
 3. 检查 `AuthAccessController.login()` 日志，确认是"用户不存在"还是"密码错误"。
 4. 检查 `DefaultCredentialGuard`：非 dev 环境下若使用默认密码会被拒绝。
 
@@ -51,9 +53,9 @@ Gateway 日志 → 目标 Service 日志 → Domain 日志 → 数据库/Redis �
 
 **排查路径：**
 
-1. 确认请求携带 `X-Admin-Token: admin-dev-token`，或管理员 JWT（`Authorization: Bearer <token>`，且 `openId` 在 `app.admin.user-ids` 内）。
+1. 确认请求携带 `X-Admin-Token: admin-dev-token`，或管理员 JWT（`Authorization: Bearer <token>`，且 auth 当前会话仍有效、角色为 ADMIN／OPERATOR；平台配置只允许 ADMIN）。
 2. 确认请求经网关到达 **market-service**（非 admin-service）。
-3. 检查 `OperationalAuthInterceptor` 与 `AdminAccessService` 配置：`app.admin.token`、`app.admin.user-ids`。
+3. 检查 `OperationalAuthInterceptor` 与 `AdminAccessService` 配置：静态运营 token、auth 服务地址与内部凭证、当前账号状态／角色／token_version；旧用户名白名单不是授权依据。
 
 ---
 
@@ -88,8 +90,8 @@ Gateway 日志 → 目标 Service 日志 → Domain 日志 → 数据库/Redis �
 
 **排查路径（outbox 链路；消费者与 Job 在 message-job，不在 market）：**
 
-1. 查 `task` 表：找到对应 `orderId` 的 task 行，检查 `state` 是否为 `create`（MQ 未发出）还是 `completed`（已发出）。
-2. 若 task state = `create`：检查 RabbitMQ 是否正常，`SendMessageTaskJob`（message-job）是否在运行。
+1. 查 `task` 表：找到对应 `orderId` 的 task 行，区分 `create`（新建或超时未确认）、`fail`（发送失败、等待有界重试）、`manual_pending`（超过自动重试上限）与 `completed`（已发送）。
+2. 若 task state = `create` / `fail`：检查 `next_retry_time`、`retry_count`、`last_error`，再确认 RabbitMQ 和 `SendMessageTaskJob`（message-job）是否正常；不要盲目清空重试元数据。
 3. 若 task state = `completed`：查 **message-job** 日志中的 `SendAwardConsumer`，确认是否正常处理。
 4. 积分奖额外查 `credit_award_task` 是否 `dispatched`，以及账户流水；见 `docs/data-and-outbox.md`。
 5. 查 MQ 死信：`RabbitMQDlqConfig`（message-job）与 `mq_dead_letter`。
@@ -103,7 +105,7 @@ Gateway 日志 → 目标 Service 日志 → Domain 日志 → 数据库/Redis �
 **排查路径：**
 
 1. 查 `user_behavior_rebate_order` 表：确认签到订单已创建。
-2. 查 `task` 表（rebate task）：`state` 是否为 `completed`。
+2. 查 `task` 表（rebate task）：`state` 是 `create`、`fail`、`manual_pending` 还是 `completed`，并结合重试字段判断。
 3. 检查 `RebateMessageConsumer` 消费日志：`send_rebate` topic 是否被消费。
 4. 查 `user_credit_account` 表：确认积分账户是否已创建（首次签到积分账户可能异步创建，`calendarSignRebate()` 中捕获异常返回 0）。
 
@@ -160,3 +162,5 @@ mvn clean package -DskipTests
 # API 接口冒烟测试（需要完整环境）
 ./scripts/smoke-api.sh
 ```
+
+完整练习可直接使用 [20-hands-on-workbook.md](20-hands-on-workbook.md) 的“积分奖闭环”和“排障树”。

@@ -31,4 +31,7 @@ public class TradeEntity {
     /** 业务幂等 ID，由调用方透传，用于返利、行为等交易去重。 */
     private String outBusinessNo;
 
+    /** 新奖励合同的操作凭据；旧扣费、退款、兑换和发奖合同不设置。 */
+    private CreditGrantCommand grantCommand;
+
 }

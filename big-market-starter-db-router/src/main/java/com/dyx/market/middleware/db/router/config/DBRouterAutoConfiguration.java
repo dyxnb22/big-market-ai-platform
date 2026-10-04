@@ -9,6 +9,7 @@ import org.apache.ibatis.plugin.Interceptor;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Primary;
 import org.springframework.core.env.Environment;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -28,6 +29,7 @@ public class DBRouterAutoConfiguration {
 
     /** 构建多数据源路由入口，按配置加载各 db 的 Hikari 连接池。 */
     @Bean("mysqlDataSource")
+    @Primary
     public DataSource mysqlDataSource(DBRouterProperties properties, Environment environment) {
         DynamicRoutingDataSource routingDataSource = new DynamicRoutingDataSource();
         Map<Object, Object> targetDataSources = new HashMap<>();

@@ -92,6 +92,9 @@ public interface IStrategyRepository {
      */
     StrategyAwardStockKeyVO reserveAwardStock(Long strategyId, Integer awardId, Date endDateTime, String reservationId);
 
+    /** Only an exhausted reservation that never acquired stock can move to the finite fallback. */
+    StrategyAwardStockKeyVO reserveFallbackAwardStock(Long strategyId, Integer awardId, Date endDateTime, String reservationId);
+
     /**
      * 确认奖品库存预占，入队异步落库。
      */

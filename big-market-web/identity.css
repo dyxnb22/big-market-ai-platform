@@ -1,0 +1,22 @@
+/* 身份页沿用工作台的冷白与蓝色，以账户信息和表单为中心。 */
+body[data-page="identity"] { color-scheme: light; --bg: #f5f7fb; --surface: #fff; --ink: #192b46; --muted: #64748b; --line: #e4eaf3; --brand: #416bc5; --brand-hover: #3157aa; font-family: "PingFang SC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; overflow-y: auto; }
+body[data-page="identity"] [hidden] { display: none !important; }
+body[data-page="identity"] .login-page { min-height: 100dvh; padding: 28px 16px; background: var(--bg); }
+body[data-page="identity"] .login-container { width: min(420px, 100%); padding: 32px; border: 1px solid var(--line); border-radius: 16px; box-shadow: none; }
+body[data-page="identity"] .login-container h1 { font-size: 24px; text-align: left; color: var(--ink); margin: 24px 0 8px; letter-spacing: -.4px; }
+body[data-page="identity"] .logo-row { justify-content: flex-start; margin-bottom: 0; }
+body[data-page="identity"] .logo-row svg { color: var(--brand); }
+body[data-page="identity"] .identity-brand { color: var(--ink); font-size: 18px; font-weight: 650; }
+body[data-page="identity"] .identity-intro { font-size: 13px; line-height: 1.8; color: var(--muted); margin-bottom: 24px; }
+body[data-page="identity"] .field { margin-top: 18px; }
+body[data-page="identity"] .field label { font-size: 13px; }
+body[data-page="identity"] .field input { color: var(--ink); background: var(--surface); min-height: 42px; font-size: 15px; }
+body[data-page="identity"] .submit-btn { min-height: 42px; border-radius: 8px; font-size: 14px; }
+body[data-page="identity"] .identity-notice { border: 1px solid #dfe8fb; border-radius: 8px; background: #edf3ff; padding: 12px 14px; font-size: 12px; color: #416088; line-height: 1.75; }
+body[data-page="identity"] .identity-error { color: #b83c4b; background: #fff0f1; padding: 12px; font-size: 12px; border-radius: 8px; margin-top: 18px; }
+body[data-page="identity"] .identity-field-hint { font-size: 11px; line-height: 1.8; color: var(--muted); margin-top: 6px; }
+body[data-page="identity"] .identity-register { text-align: center; font-size: 12px; color: var(--muted); margin-top: 20px; }
+body[data-page="identity"] .identity-register a { color: var(--brand); }
+body[data-page="identity"] :is(a, button, input):focus-visible { outline: 3px solid #93b5f3; outline-offset: 3px; }
+@media (max-width: 420px) { body[data-page="identity"] .login-container { padding: 24px; } }
+@media (prefers-reduced-motion: reduce) { body[data-page="identity"] * { transition: none !important; animation: none !important; } }

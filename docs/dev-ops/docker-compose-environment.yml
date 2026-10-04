@@ -55,7 +55,9 @@ services:
       - ./mysql/my.cnf:/etc/mysql/conf.d/mysql.cnf:ro
       - ./mysql/sql:/docker-entrypoint-initdb.d
     healthcheck:
-      test: [ "CMD", "mysqladmin" ,"ping", "-h", "localhost" ]
+      # The entrypoint's temporary init server only opens a Unix socket.
+      # TCP becomes available after all init SQL finishes, before migrations run.
+      test: [ "CMD", "mysqladmin" ,"ping", "-h", "127.0.0.1" ]
       interval: 5s
       timeout: 10s
       retries: 10
@@ -242,6 +244,9 @@ services:
       - SPRING_DATASOURCE_PASSWORD=${MYSQL_ROOT_PASSWORD:-123456}
       - SERVER_PORT=9090
       - XXL_JOB_ACCESS_TOKEN=${XXL_JOB_TOKEN:-default_token}
+      # The 2.5.0 ARM image does not map XXL_JOB_ACCESS_TOKEN to accessToken.
+      # Spring JSON binds the actual property for both default and secure stacks.
+      - 'SPRING_APPLICATION_JSON={"xxl.job.accessToken":"${XXL_JOB_TOKEN:-default_token}"}'
     networks:
       - my-network
 

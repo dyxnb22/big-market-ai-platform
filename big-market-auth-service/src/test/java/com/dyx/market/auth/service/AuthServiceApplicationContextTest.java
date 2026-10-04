@@ -13,6 +13,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.junit4.SpringRunner;
 
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertEquals;
 
 /**
  * GOV-B09：auth-service 不启用懒加载的上下文测试，用于校验 Bean 提前装配。
@@ -22,7 +23,8 @@ import static org.junit.Assert.assertNotNull;
         "spring.main.lazy-initialization=false",
         "spring.cloud.client.hostname=localhost",
         "spring.cloud.client.ip-address=127.0.0.1",
-        "default-credential-guard.enabled=false"
+        "default-credential-guard.enabled=false",
+        "app.auth.session-check-enabled=true"
 })
 @ActiveProfiles("test")
 public class AuthServiceApplicationContextTest {
@@ -38,6 +40,18 @@ public class AuthServiceApplicationContextTest {
 
     @Autowired
     private AuthAccessController authAccessController;
+
+    @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbc;
+    @Autowired private com.dyx.market.auth.user.AuthUserRepository users;
+
+    @Test
+    public void persistentSeedDoesNotReplaceRotatedPasswordOrDisabledStatus() {
+        users.ensureSeed("disabled-fixture", "rotated-hash");
+        jdbc.update("UPDATE auth_user SET status='disabled' WHERE user_id='disabled-fixture'");
+        users.ensureSeed("disabled-fixture", "bootstrap-hash");
+        var user = users.findByUserId("disabled-fixture").orElseThrow();
+        assertEquals("rotated-hash", user.passwordHash()); assertEquals("disabled", user.status());
+    }
 
     @Test
     public void contextLoads_requiredBeansPresent() {

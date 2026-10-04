@@ -39,6 +39,11 @@ public class ChatRequestIdempotencySupport {
         return null;
     }
 
+    /** 迁移期只读检查旧请求占位，不将其不存在当作旧扣费未发生的证据。 */
+    public boolean hasRequest(String userId, String requestId) {
+        return StringUtils.isNotBlank(redisService.getValue(key(userId, requestId)));
+    }
+
     /**
      * 原子占位 processing；已存在（processing 或 completed）则返回 false。
      */

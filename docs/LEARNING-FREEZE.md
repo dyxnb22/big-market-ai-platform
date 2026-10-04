@@ -1,15 +1,57 @@
 # Big Market 学习冻结基线
 
-最后更新：2026-07-20。
+<!-- completion-sync:current:start -->
+当前核对：2026-10-04，本地范围完成。41 项保持原编号与验收合同：29 项属于可在本地完成的主线，9 项保留外部真实正向标准，T06–T08 共 3 项保持独立候选。逐项源码、局部证据和状态见 [本轮覆盖记录](./ai-credit-platform-completion-coverage.md)。真实供应商成功付费调用、真实资源回馈正向到账、付费首用及成熟 cohort 仍待验证；不使用受控模拟、合成合同账本或人工审核替代真实业务事实。
 
-## 结论
+验收期间仅在接收工作树推进，未进入 main、未提交。验收完成后，用户已授权在接收分支单独提交；普通业务库升级、生产部署和候选技术采用保持独立。原环境、原业务键、七服务、Java 17 与 V1–V18 保持约定。
 
-**有条件冻结（栈已升级）。** 当前 `main` 提交 `03a9a30` 在 **Java 17 + Spring Boot 3.5.16 + Spring Cloud 2025.0.3** 上完成 clean Maven 构建、Context、Mapper/DDL、Compose 配置校验、Prometheus 与安全门禁，以及抽奖发奖 / chat refund E2E；2026-07-20 执行 `./scripts/acceptance.sh --reuse` 已通过全部门禁（含共享演示账号使用单 worker 执行的 Playwright 18 个用例连续两轮）。fresh 空卷和完整 secure overlay 尚未执行，因此不能写成“全环境已验证”或“生产就绪”。
+| 补齐／复验范围 | 本轮实际状态 | 数量 | 实际证据 |
+| --- | --- | --- | --- |
+| 配额取消数据库合同 | 通过 | 7 | [build-checks.json](../data/integration/remaining-20261004-074443/evidence/build-checks.json) |
+| 配额取消真实 MySQL／RPC | 通过 | 26 | [rewards-remaining-quota.json](../data/integration/remaining-20261004-074443/evidence/enabled-20261004-080943/quota-runtime/target/fresh-secure-artifacts/rewards-remaining-quota.json)、[provenance.json](../data/integration/remaining-20261004-074443/evidence/enabled-20261004-080943/quota-runtime/provenance.json) |
+| 资源累计／站点日限额合同 | 通过 | 3 | [build-checks.json](../data/integration/remaining-20261004-074443/evidence/build-checks.json) |
+| 支持实际到账前成果拒绝续期 | 通过 | 2 | [build-checks.json](../data/integration/remaining-20261004-074443/evidence/build-checks.json) |
+| 同一 cohort 成本分子合同 | 通过 | 4 | [build-checks.json](../data/integration/remaining-20261004-074443/evidence/build-checks.json) |
+| 签到 P／SKU 原快照同事务合同（追加 targeted，独立于 clean） | 通过 | 5（1 suite；追加 targeted，不计为 full clean337） | [build-checks.json](../data/integration/remaining-20261004-074443/evidence/build-checks.json)、[sign-contract.log](../data/integration/remaining-20261004-074443/evidence/sign-contract.log) |
+| Account Owner 完整凭据与实际原来源账务 | 通过 | 10 | [rewards-remaining-owner.json](../data/integration/remaining-20261004-074443/evidence/enabled-20261004-080943/owner-runtime/target/fresh-secure-artifacts/rewards-remaining-owner.json)、[provenance.json](../data/integration/remaining-20261004-074443/evidence/enabled-20261004-080943/owner-runtime/provenance.json) |
+| 审核原有效 durable DLQ fixture／真实 handler 和 consumer | 通过 | 18（18 条实际断言；worker 配置已恢复，未执行批准已沿精确物理 id 撤销；自然失败不作声明） | [rewards-remaining-dlq.json](../data/integration/remaining-20261004-074443/evidence/enabled-20261004-080943/dlq-runtime/target/fresh-secure-artifacts/rewards-remaining-dlq.json)、[provenance.json](../data/integration/remaining-20261004-074443/evidence/enabled-20261004-080943/dlq-runtime/provenance.json) |
+| 有限奖池真实运营浏览器组合流程 | 通过 | 1（独立组合用例 1 项；最终版本同时纳入 69 项完整验收的两轮） | [provenance.json](../data/integration/remaining-20261004-074443/evidence/enabled-20261004-075917/real-pool-browser/provenance.json)、[.last-run.json](../data/integration/remaining-20261004-074443/evidence/enabled-20261004-075917/real-pool-browser/test-results/.last-run.json)、[latest-summary.txt](../data/integration/remaining-20261004-074443/evidence/enabled-20261004-080943/enabled-full-acceptance/target/acceptance-artifacts/latest-summary.txt) |
+| 本轮全量 clean Maven（追加 targeted 单列） | 通过 | 332（20 modules／88 suites；随后签到5独立 targeted） | [build-checks.json](../data/integration/remaining-20261004-074443/evidence/build-checks.json)、[maven.log](../data/integration/remaining-20261004-074443/evidence/maven.log) |
+| 本轮 TypeScript／Vite 前端构建 | 通过 | —（直接执行 npm run typecheck:web 与 npm run build:web；与 Docker 缓存证据分列） | [frontend-typecheck.log](../data/integration/remaining-20261004-074443/evidence/frontend-typecheck.log)、[frontend-build.log](../data/integration/remaining-20261004-074443/evidence/frontend-build.log) |
+| 本轮最终应用镜像构建 | 通过 | 8 | [build-checks.json](../data/integration/remaining-20261004-074443/evidence/build-checks.json)、[images.log](../data/integration/remaining-20261004-074443/evidence/images.log) |
+| 实际七服务 JAR 与最终构建哈希对齐 | 通过 | 7 | [runtime-jar-hashes.json](../data/integration/remaining-20261004-074443/evidence/enabled-20261004-080943/runtime-jar-hashes.json) |
+| 同一最终版本奖励 --case all 全程 | 通过 | 178（735.1s；本轮首次完整 all 成功；前轮分段和失败保留） | [rewards-all.json](../data/integration/remaining-20261004-074443/evidence/enabled-20261004-080943/rewards-all/target/fresh-secure-artifacts/rewards-all.json)、[provenance.json](../data/integration/remaining-20261004-074443/evidence/enabled-20261004-080943/rewards-all/provenance.json) |
+| 本轮平台完整运行验收 | 通过 | 309（14 组 306 条业务断言，加 3 条原身份保全；成功付费仍因真实余额不足未验） | [platform-all-checks.json](../data/integration/remaining-20261004-074443/evidence/enabled-20261004-080943/platform-all/target/fresh-secure-artifacts/platform-all-checks.json)、[provenance.json](../data/integration/remaining-20261004-074443/evidence/enabled-20261004-080943/platform-all/provenance.json) |
+| 本轮安全专项运行门禁 | 通过 | 27 | [secure-runtime.json](../data/integration/remaining-20261004-074443/evidence/enabled-20261004-080943/secure-runtime/target/fresh-secure-artifacts/secure-runtime.json)、[provenance.json](../data/integration/remaining-20261004-074443/evidence/enabled-20261004-080943/secure-runtime/provenance.json) |
+| 本轮扩展启用态完整验收／浏览器连续两轮 | 通过 | 69（全部门禁通过，浏览器 69 项连续两轮；保留隔离卷接续） | [latest-summary.txt](../data/integration/remaining-20261004-074443/evidence/enabled-20261004-080943/enabled-full-acceptance/target/acceptance-artifacts/latest-summary.txt)、[fresh-secure-summary.txt](../data/integration/remaining-20261004-074443/evidence/enabled-20261004-080943/enabled-full-acceptance/target/fresh-secure-artifacts/fresh-secure-summary.txt)、[provenance.json](../data/integration/remaining-20261004-074443/evidence/enabled-20261004-080943/enabled-full-acceptance/provenance.json)、[runtime-jar-hashes.json](../data/integration/remaining-20261004-074443/evidence/enabled-20261004-080943/runtime-jar-hashes.json) |
+| 本轮新隔离默认关闭态 fresh＋secure／浏览器连续两轮 | 通过 | 64（全部门禁通过，浏览器 64 项连续两轮；本轮六个新隔离卷，扩展开关／注册 false、legacy 签到） | [latest-summary.txt](../data/integration/remaining-20261004-074443/evidence/defaults-20261004-083410/defaults-full-acceptance/target/acceptance-artifacts/latest-summary.txt)、[fresh-secure-summary.txt](../data/integration/remaining-20261004-074443/evidence/defaults-20261004-083410/defaults-full-acceptance/target/fresh-secure-artifacts/fresh-secure-summary.txt)、[provenance.json](../data/integration/remaining-20261004-074443/evidence/defaults-20261004-083410/defaults-full-acceptance/provenance.json)、[runtime-jar-hashes.json](../data/integration/remaining-20261004-074443/evidence/defaults-20261004-083410/runtime-jar-hashes.json)、[default-isolation.json](../data/integration/remaining-20261004-074443/evidence/defaults-20261004-083410/default-isolation.json) |
+| 来源401／main44与三树 HEAD／分支／index 保全 | 通过 | 44 | [preservation-final.json](../data/integration/remaining-20261004-074443/evidence/preservation-final.json) |
+| V1–V18共28份与初始化tail保持原文 | 通过 | 28 | [frozen-sql-final.json](../data/integration/remaining-20261004-074443/evidence/frozen-sql-final.json) |
+| 14原容器 ID／镜像／挂载恢复与隔离卷保留 | 通过 | 14 | [normal-final.json](../data/integration/remaining-20261004-074443/evidence/normal-final.json) |
+<!-- completion-sync:current:end -->
+
+历史基线：2026-07-20；扩展工作树证据补充：2026-10-03、2026-10-04。
+
+## 2026-07-20 历史冻结结论
+
+**有条件冻结（栈已升级）。** 历史 `main` 提交 `03a9a30` 在 **Java 17 + Spring Boot 3.5.16 + Spring Cloud 2025.0.3** 上完成 clean Maven 构建、Context、Mapper/DDL、Compose 配置校验、Prometheus 与安全门禁，以及抽奖发奖 / chat refund E2E；2026-07-20 执行 `./scripts/acceptance.sh --reuse` 已通过全部门禁（含共享演示账号使用单 worker 执行的 Playwright 18 个用例连续两轮）。当时 fresh 空卷和完整 secure overlay 尚未执行，因此不能写成“全环境已验证”或“生产就绪”。
 
 本仓库冻结的是一套可复现、可讲解的本地微服务学习样本，不是生产发布基线。
 栈升级决策见 docs/adr/2026-07-18-stack-upgrade.md；当前验证边界以本文为准。
 
-## 当前最终拓扑（核心 Docker smoke + 钱路径 E2E 已通过）
+## 2026-10-03 E0–E1 历史扩展证据
+
+该阶段的 `codex/ai-credit-platform-20261003` 未提交工作树已通过 19 模块 clean verify（235 项，零失败／错误／跳过）、真实隔离空卷初始化及完整 secure 验收；六个新奖励／任务／奖池开关和随机签到／注册启用后，真实 RPC／MQ／XXL、五个进程退出边界、唯一入账与预算、身份持久化通过。奖励／身份 172 条运行断言，安全另有 27 条；47 项 Playwright 连续两轮通过。七服务运行 JAR 的 SHA-256 与最终 clean 产物一致。
+
+原默认环境保留数据卷，新扩展开关仍默认关闭、签到 legacy、三个恢复 seed 暂停。完整证据、默认环境恢复复验及未核验的跨日／供应商 UNKNOWN／部分奖池响应丢失边界见 [实施计划第 12 节](./ai-credit-platform-implementation-plan.md#12-2026-10-03freshsecure-与新奖励启用验收)。该证据不替换上面的历史提交，不证明 E2–E4 或生产就绪。
+
+## 2026-10-04 首次三树归并验收（历史）
+
+E2–E4、十项 Review 修复与 V18 已归并到接收工作树。2026-10-04 对首次归并产物执行 20 模块、316 项 clean Maven 验证、前端类型／生产构建及镜像／七运行 JAR 对齐检查，均通过。原物理供应商身份已沿原目录带审计对账；平台 14 组、306 条运行断言、奖励各范围 178 条及安全 27 条通过。奖励覆盖由完成的 core／recovery 与后续单独重跑的奖池、身份、签到重试组成，原中途失败记录保留。保留隔离卷的扩展启用态完整验收通过，68 项 Playwright 连续两轮；另一套全新六卷的默认关闭态 fresh＋secure 完整验收通过，64 项连续两轮。该首次归并历史证据与恢复状态见 [整合记录](./ai-credit-platform-integration-status.md) 和 [实施计划第 14 节](./ai-credit-platform-implementation-plan.md#14-2026-10-04三树归并与验收接续)，第 13 节的 7／14 组结果属于前一阶段历史记录。
+
+main 的 44 个未提交文件保持原样，V1–V18 的 28 个文件及初始化 tail 未改变。普通运行环境继续保留原镜像和业务卷，尚未执行本批 V18 迁移或部署；两套验证均属于隔离环境。真实供应商 HTTP 402 拒绝及原预留释放已经核验，但成功付费推理、真实资源用量回馈正向到账、首用和成熟 cohort 仍未验证。生产 HA／容量／安全和发布不在此本地学习验收结论中。
+
+## 固定拓扑与业务合同（验证结果分期记录）
 
     big-market-web :5173
            |
@@ -33,7 +75,7 @@ credit_award_task，DispatchCreditAwardTaskJob 派发到账户服务。
 user_award_record.award_state=completed 表示发奖已被持久化接管，不单独证明
 账户已入账；最终结果应同时检查 outbox 与账户流水。
 
-## 当前证据
+## 2026-07-20 历史基线证据
 
 | 项目 | 2026-07-20（main@03a9a30）结果 |
 | --- | --- |
@@ -89,7 +131,7 @@ secure overlay 需要非默认 JWT、内部 RPC、管理、XXL、MySQL 和 Rabbi
 
 ## 已知边界
 
-- 最终 7 服务拓扑已执行完整 reuse acceptance 与钱路径 E2E；fresh 空卷、完整 secure overlay 仍需显式授权再跑。
+- 历史冻结提交当时只完成 reuse 与钱路径 E2E；扩展工作树首次归并 fresh／secure 与本轮证据分别记录于历史节和顶部覆盖入口，不能相互替代。
 - 默认拓扑仍共享物理 MySQL，DAO 归属主要靠文档和部分 ArchUnit 规则；
   Mapper XML 有多份启动器副本。
 - account 的失败注入覆盖仍可加强；已有最小 `@SpringBootTest` Context 门禁。

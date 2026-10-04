@@ -45,7 +45,7 @@ public class RuleStockLogicTreeNode implements ILogicTreeNode {
             return DefaultTreeFactory.TreeActionEntity.builder()
                     .ruleLogicCheckType(RuleLogicCheckTypeVO.TAKE_OVER)
                     .strategyAwardVO(DefaultTreeFactory.StrategyAwardVO.builder()
-                            .awardId(awardId)
+                            .awardId(reservation.getAwardId())
                             .awardRuleValue(ruleValue)
                             .stockReserved(true)
                             .stockReservation(reservation)

@@ -20,9 +20,14 @@ promtool_cmd() {
     return $?
   fi
   if command -v docker >/dev/null 2>&1; then
+    # Validate with the version actually deployed by the middleware Compose,
+    # so a separate, stale promtool tag does not introduce a network-only gate.
+    local validator_image
+    validator_image="${PROMTOOL_IMAGE:-$(docker compose -f "$ROOT/docs/dev-ops/docker-compose-environment.yml" config --format json \
+      | python3 -c 'import json,sys; print(json.load(sys.stdin)["services"]["prometheus"]["image"])')}"
     docker run --rm --entrypoint promtool \
       -v "$PROM_MOUNT:/etc/prometheus:ro" \
-      prom/prometheus:v2.53.0 "$@"
+      "$validator_image" "$@"
     return $?
   fi
   echo "WARN: promtool not found (install promtool or Docker); skipping promtool checks" >&2

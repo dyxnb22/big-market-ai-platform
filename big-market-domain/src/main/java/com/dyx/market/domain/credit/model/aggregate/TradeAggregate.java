@@ -5,6 +5,7 @@ import com.dyx.market.domain.credit.event.CreditAdjustSuccessMessageEvent;
 import com.dyx.market.domain.credit.model.entity.CreditAccountEntity;
 import com.dyx.market.domain.credit.model.entity.CreditOrderEntity;
 import com.dyx.market.domain.credit.model.entity.TaskEntity;
+import com.dyx.market.domain.credit.model.entity.CreditGrantCommand;
 import com.dyx.market.domain.credit.model.valobj.TradeNameVO;
 import com.dyx.market.domain.credit.model.valobj.TradeTypeVO;
 import com.dyx.market.types.event.BaseEvent;
@@ -35,6 +36,7 @@ public class TradeAggregate {
     private CreditOrderEntity creditOrderEntity;
     // 任务实体 - 补偿 MQ 消息
     private TaskEntity taskEntity;
+    private CreditGrantCommand grantCommand;
 
     public static CreditAccountEntity createCreditAccountEntity(String userId, BigDecimal adjustAmount) {
         return CreditAccountEntity.builder().userId(userId).adjustAmount(adjustAmount).build();

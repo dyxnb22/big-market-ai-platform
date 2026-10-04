@@ -23,7 +23,7 @@ public class ChatbotErrorResponseSupport {
 
     /** 根据业务异常码构建 /ask 错误响应体，尽力附带当前积分余额。 */
     public ChatbotAskResponseDTO buildErrorData(AppException e, String token) {
-        BigDecimal balance = BigDecimal.ZERO;
+        BigDecimal balance = StringUtils.isBlank(token) ? BigDecimal.ZERO : null;
         if (StringUtils.isNotBlank(token)) {
             try {
                 balance = marketCreditGatewayClient.fetchCreditBalance(token);
@@ -34,8 +34,6 @@ public class ChatbotErrorResponseSupport {
         String answer = e.getInfo();
         if (ResponseCode.Login.TOKEN_ERROR.getCode().equals(e.getCode())) {
             answer = "登录已过期，请重新登录后再使用 AI 对话。";
-        } else if (ResponseCode.UN_ERROR.getCode().equals(e.getCode())) {
-            answer = "AI 服务暂时不可用，已退还本次扣减的积分。请稍后再试。";
         }
         return ChatbotAskResponseDTO.builder()
                 .success(false)

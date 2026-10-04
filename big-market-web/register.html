@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="创建账户 - Lucky Draw AI" />
+  <title>创建账户 - Lucky Draw AI</title>
+  <link rel="stylesheet" href="./styles.css?v=__APP_VERSION__" />
+  <link rel="stylesheet" href="./identity.css?v=__APP_VERSION__" />
+</head>
+<body data-page="identity">
+<main class="login-page">
+  <div class="login-container">
+    <a class="identity-brand" href="./index.html">Lucky Draw AI</a>
+    <h1>创建账户</h1>
+    <p class="identity-intro">选择一个登录名。账户创建后，请回到登录页登录。</p>
+    <p id="registrationStatus" class="identity-notice" role="status">正在查询注册开放状态…</p>
+    <form id="registerForm" novalidate hidden>
+      <div class="field"><label for="registerLoginName">登录名</label><input id="registerLoginName" name="username" type="text" autocomplete="username" maxlength="32" placeholder="输入登录名" required /><p class="identity-field-hint">3–32 个字符，以字母或数字开头，可包含下划线、点和连字符。</p></div>
+      <div class="field"><label for="registerPassword">密码</label><input id="registerPassword" name="new-password" type="password" autocomplete="new-password" maxlength="128" required /><p id="passwordRule" class="identity-field-hint">密码长度为 8–128 个字符。</p></div>
+      <div class="field"><label for="registerConfirmPassword">确认密码</label><input id="registerConfirmPassword" name="confirm-password" type="password" autocomplete="new-password" maxlength="128" required /></div>
+      <p id="registrationError" class="identity-error" role="alert" hidden></p>
+      <button id="registerBtn" class="submit-btn" type="submit">创建账户</button>
+    </form>
+    <a class="back-link" href="./login.html">返回登录</a>
+  </div>
+</main>
+<output id="toast" class="toast" aria-live="polite"></output>
+<script src="./config.js?v=__APP_VERSION__"></script>
+<script src="./api-client.js?v=__APP_VERSION__"></script>
+<script type="module" src="./src/register.ts"></script>
+</body>
+</html>

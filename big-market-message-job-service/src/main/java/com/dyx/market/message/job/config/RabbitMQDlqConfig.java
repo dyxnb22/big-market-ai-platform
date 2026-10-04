@@ -4,6 +4,7 @@ import com.alibaba.fastjson.JSON;
 import com.alibaba.fastjson.JSONObject;
 import com.dyx.market.infrastructure.dao.IMqDeadLetterDao;
 import com.dyx.market.infrastructure.dao.po.MqDeadLetter;
+import com.dyx.market.domain.reward.model.TaskProgressEvent;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.amqp.core.Binding;
 import org.springframework.amqp.core.BindingBuilder;
@@ -22,14 +23,16 @@ import com.rabbitmq.client.Channel;
 
 import jakarta.annotation.Resource;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.HexFormat;
 
 /**
- * RabbitMQ 死信队列（DLQ）配置：本服务运行的 4 个 MQ 消费者。
+ * RabbitMQ 死信队列（DLQ）配置：旧四个队列、reward_grant 与 task_progress。
  * <p>
  * 主队列通过 {@code @RabbitListener @Argument} 声明 {@code x-dead-letter-exchange=dlx}；
- * 本类提供 DLX DirectExchange、四个 *.dlq 队列及绑定，将死信路由到对应 DLQ。
+ * 本类提供 DLX DirectExchange、*.dlq 队列及绑定，将死信路由到对应 DLQ。
  * <p>
- * DLQ 消费者将消息持久化到 {@code mq_dead_letter} 表后 ack，由 {@link DlqReplayJob} 自动重放。
+ * DLQ 消费者将消息持久化到 {@code mq_dead_letter} 表后 ack；人工复核后由显式启用的 {@link DlqReplayJob} 重放。
  */
 @Slf4j
 @Configuration
@@ -41,6 +44,8 @@ public class RabbitMQDlqConfig {
     static final String QUEUE_CREDIT_ADJUST_SUCCESS = "credit_adjust_success";
     static final String QUEUE_SEND_REBATE = "send_rebate";
     static final String QUEUE_SEND_AWARD = "send_award";
+    static final String QUEUE_REWARD_GRANT = "reward_grant";
+    static final String QUEUE_TASK_PROGRESS = TaskProgressEvent.TOPIC;
 
     @Resource
     private IMqDeadLetterDao mqDeadLetterDao;
@@ -77,6 +82,24 @@ public class RabbitMQDlqConfig {
     @Bean
     public Queue sendAwardDlq() {
         return QueueBuilder.durable("send_award.dlq").build();
+    }
+
+    @Bean
+    public Queue rewardGrantDlq() {
+        return QueueBuilder.durable("reward_grant.dlq").build();
+    }
+
+    @Bean
+    public Queue taskProgressDlq() { return QueueBuilder.durable("task_progress.dlq").build(); }
+
+    @Bean
+    public Binding taskProgressDlqBinding() {
+        return BindingBuilder.bind(taskProgressDlq()).to(dlxExchange()).with(QUEUE_TASK_PROGRESS);
+    }
+
+    @Bean
+    public Binding rewardGrantDlqBinding() {
+        return BindingBuilder.bind(rewardGrantDlq()).to(dlxExchange()).with(QUEUE_REWARD_GRANT);
     }
 
     @Bean
@@ -117,6 +140,16 @@ public class RabbitMQDlqConfig {
     @RabbitListener(queues = "send_award.dlq", ackMode = "MANUAL")
     public void onSendAwardDlq(Message message, Channel channel) {
         persistDeadLetter(QUEUE_SEND_AWARD, message, channel);
+    }
+
+    @RabbitListener(queues = "reward_grant.dlq", ackMode = "MANUAL")
+    public void onRewardGrantDlq(Message message, Channel channel) {
+        persistDeadLetter(QUEUE_REWARD_GRANT, message, channel);
+    }
+
+    @RabbitListener(queues = "task_progress.dlq", ackMode = "MANUAL")
+    public void onTaskProgressDlq(Message message, Channel channel) {
+        persistDeadLetter(QUEUE_TASK_PROGRESS, message, channel);
     }
 
     private void persistDeadLetter(String originalQueue, Message message, Channel channel) {
@@ -212,6 +245,19 @@ public class RabbitMQDlqConfig {
                 }
                 if (json.containsKey("data")) {
                     JSONObject data = json.getJSONObject("data");
+                    if (QUEUE_TASK_PROGRESS.equals(queue) && data != null
+                            && StringUtils.isNotBlank(data.getString("userId"))
+                            && StringUtils.isNotBlank(data.getString("eventType"))
+                            && StringUtils.isNotBlank(data.getString("orderId"))) {
+                        String user = data.getString("userId");
+                        String key = user.length() + ":" + user + ":" + data.getString("eventType") + ":" + data.getString("orderId");
+                        return queue + ":" + HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                                .digest(key.getBytes(StandardCharsets.UTF_8)));
+                    }
+                    if (QUEUE_REWARD_GRANT.equals(queue) && data != null
+                            && StringUtils.isNotBlank(data.getString("operationId"))) {
+                        return queue + ":" + data.getString("operationId");
+                    }
                     if (data != null && data.containsKey("outBusinessNo")) {
                         return queue + ":" + data.getString("outBusinessNo");
                     }

@@ -9,8 +9,10 @@ import com.dyx.market.domain.credit.service.ICreditAdjustService;
 import com.dyx.market.infrastructure.dao.IUserCreditOrderDao;
 import com.dyx.market.infrastructure.dao.po.UserCreditOrder;
 import com.dyx.market.middleware.db.router.strategy.IDBRouterStrategy;
+import com.dyx.market.middleware.db.router.DBRouterTemplate;
 import com.dyx.market.trigger.api.dto.CreditOrderResponseDTO;
 import com.dyx.market.trigger.api.dto.CreditTradeRequestDTO;
+import com.dyx.market.trigger.api.dto.CreditTradeReceiptResponseDTO;
 import com.dyx.market.types.enums.ResponseCode;
 import com.dyx.market.types.exception.AppException;
 import org.apache.commons.lang3.StringUtils;
@@ -96,6 +98,27 @@ public class AccountCreditApplicationService {
         } finally {
             dbRouter.clear();
         }
+    }
+
+    /** 只读交易凭据；不根据查询缺失执行扣款／退款或取消原请求。 */
+    public CreditTradeReceiptResponseDTO queryCreditTradeReceipt(String userId, String outBusinessNo) {
+        if (StringUtils.isBlank(userId) || StringUtils.isBlank(outBusinessNo)) {
+            throw new AppException(ResponseCode.ILLEGAL_PARAMETER.getCode(), ResponseCode.ILLEGAL_PARAMETER.getInfo());
+        }
+        return DBRouterTemplate.executeOnShard(dbRouter, userId, () -> {
+            UserCreditOrder query = new UserCreditOrder();
+            query.setUserId(userId);
+            query.setOutBusinessNo(outBusinessNo);
+            UserCreditOrder order = userCreditOrderDao.queryByOutBusinessNo(query);
+            if (order == null) {
+                return CreditTradeReceiptResponseDTO.builder().state("NOT_FOUND")
+                        .userId(userId).outBusinessNo(outBusinessNo).build();
+            }
+            return CreditTradeReceiptResponseDTO.builder().state("SUCCESS")
+                    .userId(order.getUserId()).outBusinessNo(order.getOutBusinessNo())
+                    .orderId(order.getOrderId()).tradeName(order.getTradeName())
+                    .tradeType(order.getTradeType()).tradeAmount(order.getTradeAmount()).build();
+        });
     }
 
     private TradeNameVO resolveTradeNameVO(String name) {

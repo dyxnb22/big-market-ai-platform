@@ -144,3 +144,7 @@ logging:
     root: info
     com.dyx.market: info
   config: classpath:logback-spring.xml
+
+account:
+  assets:
+    storage-enabled: ${ACCOUNT_ASSETS_STORAGE_ENABLED:false}

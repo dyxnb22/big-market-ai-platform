@@ -166,6 +166,11 @@ public class StrategyRepository implements IStrategyRepository {
     }
 
     @Override
+    public StrategyAwardStockKeyVO reserveFallbackAwardStock(Long strategyId, Integer awardId, Date endDateTime, String reservationId) {
+        return strategyAwardCacheSupport.reserveFallbackStock(strategyId, awardId, endDateTime, reservationId);
+    }
+
+    @Override
     public void confirmAwardStockReservation(StrategyAwardStockKeyVO reservation) {
         strategyAwardCacheSupport.confirmReservation(reservation);
     }

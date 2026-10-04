@@ -2,6 +2,7 @@ package com.dyx.market.chatbot.service;
 
 import com.dyx.market.infrastructure.adapter.repository.ChatCreditSessionSupport;
 import com.dyx.market.infrastructure.adapter.repository.ChatRequestIdempotencySupport;
+import com.dyx.market.domain.auth.config.TokenRevocationConfig;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.Import;
@@ -14,6 +15,7 @@ import org.springframework.context.annotation.Import;
 @SpringBootApplication(scanBasePackages = {
         "com.dyx.market.chatbot.service",
         "com.dyx.market.chatbot",
+        "com.dyx.market.domain.auth",
         "com.dyx.market.management",
         "com.dyx.market.infrastructure.dao",
         "com.dyx.market.infrastructure.redis"

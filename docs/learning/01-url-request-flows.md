@@ -28,11 +28,12 @@
 | `/api/v1/raffle/activity/query_user_activity_account_by_token` | POST | `RaffleActivityController.queryUserActivityAccount` | TokenAuthInterceptor | 查抽奖额度 |
 | `/api/v1/raffle/activity/query_sku_product_list_by_activity_id` | POST | `RaffleActivityController.querySkuProductListByActivityId` | 未见拦截 | 查可兑换 SKU |
 | `/api/v1/raffle/activity/query_user_credit_account_by_token` | POST | `RaffleActivityController.queryUserCreditAccountByToken` | TokenAuthInterceptor | 查积分 |
-| `/api/v1/raffle/activity/query_user_award_record_by_token` | POST | `RaffleActivityController.queryUserAwardRecordsByToken` | TokenAuthInterceptor | 查中奖记录（服务端抽奖历史，含发奖状态） |
-| `/api/v1/raffle/activity/query_user_credit_order_by_token` | POST | `RaffleActivityController.queryUserCreditOrdersByToken` | TokenAuthInterceptor | 查积分流水（服务端积分账本） |
+| `/api/v1/raffle/activity/query_user_award_record_by_token` | POST | `RaffleActivityController.queryUserAwardRecordsByToken` | Controller `AuthenticatedUserSupport` | 查中奖记录（服务端抽奖历史，含发奖状态） |
+| `/api/v1/raffle/activity/query_user_credit_order_by_token` | POST | `RaffleActivityController.queryUserCreditOrdersByToken` | Controller `AuthenticatedUserSupport` | 查积分流水（服务端积分账本） |
 | `/api/v1/raffle/activity/credit_pay_exchange_sku_by_token` | POST | `RaffleActivityController.creditPayExchangeSku` | TokenAuthInterceptor | 积分兑换抽奖次数 |
 | `/api/v1/raffle/activity/chat_credit_deduct_by_token` | POST | `RaffleActivityController.chatCreditDeductByToken` | TokenAuthInterceptor | AI Chat 扣积分 |
-| `/api/v1/raffle/activity/chat_credit_refund_by_token` | POST | `RaffleActivityController.chatCreditRefundByToken` | TokenAuthInterceptor | AI Chat 退积分 |
+| `/api/v1/internal/raffle/activity/chat_credit_refund_by_token` | POST | `InternalChatCreditController.chatCreditRefundByToken` | `X-Chat-Internal-Token` + 用户 JWT | AI Chat 内部退积分，不对普通前端开放 |
+| `/api/v1/internal/raffle/activity/chat_credit_mark_refund_pending_by_token` | POST | `InternalChatCreditController.chatCreditMarkRefundPendingByToken` | `X-Chat-Internal-Token` + 用户 JWT | 退款失败后登记待补偿状态 |
 | `/api/v1/raffle/strategy/strategy_armory` | GET | `RaffleStrategyController.strategyArmory` | OperationalAuthInterceptor | 策略装配 |
 | `/api/v1/raffle/strategy/query_raffle_award_list_by_token` | POST | `RaffleStrategyController.queryRaffleAwardListByToken` | TokenAuthInterceptor | 查奖品和解锁状态 |
 | `/api/v1/raffle/erp/*` | GET/POST | `ErpOperateController` | OperationalAuthInterceptor + Controller 内 `AdminAccessService` | 运营查询/上架 |
@@ -61,21 +62,24 @@ flowchart TD
 ## 登录流程
 
 - URL: `/api/v1/auth/login`
-- Entry: `AuthAccessController.login`
-- Domain: `AuthService.createToken`
-- Request: `LoginRequestDTO`
-- Response: `LoginResponseDTO`
-- 数据写入: Not found in current code. 登录只校验配置中的 `app.auth.dev-users` 并生成 JWT。
-- 风险: `dev-users` 是配置式账号源，不是正式用户体系。
+- 入口：`AuthAccessController.login`
+- 领域服务：`AuthService.createToken`
+- 请求/响应：`LoginRequestDTO` / `LoginResponseDTO`
+- 数据访问：Auth 查询 `big_market.auth_user`；本地/验收种子由 `app.auth.seed-users` 提供，启动时哈希后写入表。
+- 边界：没有公开注册或密码找回；演示账号仍是固定的学习夹具。
 
 ```mermaid
 sequenceDiagram
     participant C as Client
     participant A as AuthAccessController
+    participant L as LoginApplicationService
+    participant DB as auth_user / PasswordEncoder
     participant S as AuthService
     C->>A: POST /auth/login userId/password
-    A->>A: parse app.auth.dev-users
-    A->>S: createToken(userId)
+    A->>L: login(userId,password)
+    L->>DB: find userId + verify password hash
+    DB-->>L: active user / no match
+    L->>S: createToken(userId)
     S-->>A: JWT(openId,jti,exp)
     A-->>C: LoginResponseDTO
 ```
@@ -83,8 +87,8 @@ sequenceDiagram
 ## 注销流程
 
 - URL: `/api/v1/auth/logout`
-- Entry: `AuthAccessController.logout`
-- Domain: `ITokenRevocationService.revoke(jti, expiresAt)`
+- 入口：`AuthAccessController.logout`
+- 领域服务：`ITokenRevocationService.revoke(jti, expiresAt)`
 - Auth header: 支持 `Bearer <jwt>`（`JwtTokenUtils` 统一解析）
 - 数据写入: Redis key `jwt:revoked:{jti}`（Docker 栈）或进程内 Map（本地默认）
 - 失败行为: Redis 写入失败时 `logout` 返回错误，不返回成功；Redis 模式但无 `RedissonClient` 时服务启动 fail-fast
@@ -111,12 +115,12 @@ sequenceDiagram
 ## 抽奖流程
 
 - URL: `/api/v1/raffle/activity/draw_by_token`
-- Entry: `RaffleActivityController.draw(String token, ActivityDrawRequestDTO)`
-- Application: `RaffleApplicationService.executeDraw`
-- Domain: `IRaffleActivityPartakeService.createOrder`、`IStrategyDecisionPort.performRaffle`、`IAwardFulfillmentPort.saveUserAwardRecord`
-- Repository: `ActivityPartakeOrderSupport.saveCreatePartakeOrderAggregate`、`AwardRepository.saveUserAwardRecord`
-- Storage/MQ: MySQL、Redis、RabbitMQ `send_award`
-- Auth: `TokenAuthInterceptor` 校验 JWT，将 `userId` 放入 request attribute。
+- 入口：`RaffleActivityController.draw(String token, ActivityDrawRequestDTO)`
+- 应用编排：`RaffleApplicationService.executeDraw`
+- 领域调用：`IRaffleActivityPartakeService.createOrder`、`IStrategyDecisionPort.performRaffle`、`IAwardFulfillmentPort.saveUserAwardRecord`
+- 持久化：`ActivityPartakeOrderSupport.saveCreatePartakeOrderAggregate`、`AwardRepository.saveUserAwardRecord`
+- 存储/消息：MySQL、Redis、RabbitMQ `send_award`
+- 鉴权：`TokenAuthInterceptor` 校验 JWT，将 `userId` 写入 request attribute。
 
 ```mermaid
 flowchart TD
@@ -160,9 +164,9 @@ sequenceDiagram
 ## 签到返利流程
 
 - URL: `/api/v1/raffle/activity/calendar_sign_rebate_by_token`
-- Entry: `RaffleActivityController.calendarSignRebateByToken`
-- Domain: `BehaviorRebateService.createOrder`
-- Repository: `BehaviorRebateRepository.saveUserRebateRecord`
+- 入口：`RaffleActivityController.calendarSignRebateByToken`
+- 领域服务：`BehaviorRebateService.createOrder`
+- 持久化：`BehaviorRebateRepository.saveUserRebateRecord`
 - MQ Consumer: `RebateMessageConsumer`
 - 幂等: 先查 `rebateReadAdapter.isCalendarSignRebate`，并通过唯一索引冲突返回已签到。
 
@@ -185,9 +189,9 @@ flowchart TD
 ## 积分兑换 SKU 流程
 
 - URL: `/api/v1/raffle/activity/credit_pay_exchange_sku_by_token`
-- Entry: `RaffleActivityController.creditPayExchangeSku`
-- Domain/Adapter: `IAccountQuotaWriteAdapter.createOrder`、`IAccountCreditWriteAdapter.createOrder`、`IAccountQuotaWriteAdapter.updateOrder`
-- Repository: `ActivityQuotaOrderSupport.doSaveCreditPayOrder`、`CreditRepository.saveUserCreditTradeOrder`
+- 入口：`RaffleActivityController.creditPayExchangeSku`
+- 领域/适配器：`IAccountQuotaWriteAdapter.createOrder`、`IAccountCreditWriteAdapter.createOrder`、`IAccountQuotaWriteAdapter.updateOrder`
+- 持久化：`ActivityQuotaOrderSupport.doSaveCreditPayOrder`、`CreditRepository.saveUserCreditTradeOrder`
 - 重要机制: SKU 库存按 `outBusinessNo` 建立预占 ledger，积分明确拒绝时幂等恢复 Redis 与 MySQL/队列；未知结果保留订单等待对账，发货失败由 MQ/XXL 补偿。
 
 ```mermaid
@@ -205,9 +209,10 @@ flowchart TD
 ## AI Chat 流程
 
 - URL: `/api/v1/chatbot/ask`
-- Entry: `ChatbotController.ask`
-- External: DeepSeek HTTP API when `provider=deepseek` and apiKey exists；否则本地 fallback。
-- Internal HTTP: 调用 market 的 `chat_credit_deduct_by_token` 和 `chat_credit_refund_by_token`。
+- 入口：`ChatbotController.ask`
+- AI 调用：`provider=deepseek` 且配置 apiKey 时调用 DeepSeek HTTP API，否则使用本地 fallback。
+- 内部调用：扣费走用户接口 `chat_credit_deduct_by_token`；退款与登记 pending 走
+  `/internal/raffle/activity/*`，同时携带用户 JWT 和 `X-Chat-Internal-Token`。普通前端没有公开退款面。
 
 ```mermaid
 sequenceDiagram
@@ -229,14 +234,18 @@ sequenceDiagram
     end
 ```
 
+Chat 幂等键包含用户维度：扣费为 `chat_{userId}_{requestId}`，退款为
+`chat_refund_{userId}_{requestId}`。远程扣费结果为 UNKNOWN 时保留
+`deducting` 交给对账；退款失败则进入 `pending`，由 message-job 有界重试。
+
 ## 公开展示配置流
 
 - URL: `/api/v1/admin/config/public/display?activityId={id}`
-- Entry: `AdminConfigController.publicDisplay`
-- 鉴权: 无管理员 token；`WebMvcConfig` 排除 `/api/*/admin/config/public/**`
-- 网关: 走现有 `/admin/**` 路由，无需修改 gateway
-- 前端: `big-market-web/app.js` 的 `resolveActivityId()` → `loadDisplayConfig()`
-- 响应字段: `title`、`copy`、`state`、`chatbotEnabled`
+- 入口：`AdminConfigController.publicDisplay`
+- 鉴权：无需管理员 token；`WebMvcConfig` 排除 `/api/*/admin/config/public/**`
+- 网关：走现有 `/admin/**` 路由
+- 前端：`big-market-web/app.js` 的 `resolveActivityId()` → `loadDisplayConfig()`
+- 响应：`title`、`copy`、`state`、`chatbotEnabled`
 
 ```mermaid
 sequenceDiagram
@@ -255,7 +264,7 @@ sequenceDiagram
 
 ## ERP / Admin 配置流
 
-- ERP/armory：由 **market-service** 的 `OperationalAuthInterceptor` 拦截；支持 `X-Admin-Token` 或 `openId` 在 `app.admin.user-ids` 中的管理员 JWT。Controller 内通过 `AdminAccessService` 复用同一套校验（含 Dubbo 无 HTTP 拦截时的兜底）。运行时开关由 Admin 发布到 Nacos，不经过 Market HTTP。
+- ERP/armory：由 **market-service** 的 `OperationalAuthInterceptor` 拦截；支持独立 `X-Admin-Token` 运营身份，或通过 auth 当前版本／状态查询的 ADMIN／OPERATOR JWT；旧用户名白名单不赋予权限。Controller 内通过 `AdminAccessService` 复用同一套校验（含 Dubbo 无 HTTP 拦截时的兜底）。运行时开关由 Admin 发布到 Nacos，不经过 Market HTTP。
 - Admin Config：`AdminAuthInterceptor` 仅在 **admin-service** 拦截 `/api/*/admin/**`；`AdminConfigController` 读写 `PlatformConfigService`（`public/display` 除外）。
 
 ```mermaid

@@ -180,3 +180,9 @@ logging:
     root: info
     com.dyx.market: info
   config: classpath:logback-spring.xml
+
+platform:
+  assets:
+    recovery-enabled: ${PLATFORM_ASSETS_RECOVERY_ENABLED:false}
+  workflows:
+    recovery-enabled: ${PLATFORM_WORKFLOWS_RECOVERY_ENABLED:false}

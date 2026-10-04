@@ -448,10 +448,21 @@ assert_pattern_present "MICROSERVICES.md declares itself authoritative" "$MICROS
 # 第 8 节：XXL 处理器 ↔ 种子对齐 + market 扫描排除（启动 P0）
 # ═══════════════════════════════════════════════════════════════════════════════
 echo ""
-echo "── 8. XXL @XxlJob handlers ⊆ xxl_job.sql seeds; market excludes job/listener ──"
+echo "── 8. XXL @XxlJob handlers ⊆ init/migration seeds; market excludes job/listener ──"
 
 XXL_SQL="$REPO_ROOT/docs/dev-ops/mysql/sql/xxl_job.sql"
+REWARD_XXL_SQL="$REPO_ROOT/docs/dev-ops/mysql/sql/z-reward-claims.sql"
+POOL_XXL_SQL="$REPO_ROOT/docs/dev-ops/mysql/sql/z-reward-prize-pools.sql"
 MARKET_APP="$REPO_ROOT/big-market-market-service/src/main/java/com/dyx/market/market/MarketServiceApplication.java"
+
+paused_expansion_seed() {
+  local seed_file="$1"
+  [[ -f "$seed_file" ]] \
+    && grep -Fq 'INSERT INTO `xxl_job_info`' "$seed_file" \
+    && grep -Fq "g.app_name = 'big-market-message-job'" "$seed_file" \
+    && grep -Fq 'NOT EXISTS' "$seed_file" \
+    && grep -Eq "'BEAN'[[:space:]]*,[[:space:]]*''[[:space:]]*,[[:space:]]*'[^']*'[[:space:]]*,[[:space:]]*NOW\(\)[[:space:]]*,[[:space:]]*''[[:space:]]*,[[:space:]]*0[[:space:]]*,[[:space:]]*0[[:space:]]*,[[:space:]]*0" "$seed_file"
+}
 
 if [[ -f "$XXL_SQL" ]]; then
   SEEDED_HANDLERS=$(grep -E "^\s*\([0-9]+,1," "$XXL_SQL" \
@@ -462,8 +473,16 @@ if [[ -f "$XXL_SQL" ]]; then
     [[ -z "$handler" ]] && continue
     if printf '%s\n' "$SEEDED_HANDLERS" | grep -qx "$handler"; then
       pass "@XxlJob(\"$handler\") seeded in xxl_job.sql"
+    elif [[ "$handler" == RewardClaimReconcileJob_DB[12] ]] \
+      && paused_expansion_seed "$REWARD_XXL_SQL" \
+      && grep -Eq "SELECT[[:space:]]+'$handler'" "$REWARD_XXL_SQL"; then
+      pass "@XxlJob(\"$handler\") has a paused migration seed for message-job"
+    elif [[ "$handler" == ActivityPoolReconcileJob ]] \
+      && paused_expansion_seed "$POOL_XXL_SQL" \
+      && grep -Eq "'FIRST'[[:space:]]*,[[:space:]]*'$handler'" "$POOL_XXL_SQL"; then
+      pass "@XxlJob(\"$handler\") has a paused migration seed for message-job"
     else
-      fail "@XxlJob(\"$handler\") missing from xxl_job.sql seeds"
+      fail "@XxlJob(\"$handler\") missing from init/migration seeds"
     fi
   done < <(grep -RhoE '^[[:space:]]*@XxlJob\("[^"]+"\)' \
       "$REPO_ROOT/big-market-trigger" \

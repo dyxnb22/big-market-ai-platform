@@ -28,6 +28,9 @@ SKIP_SECURITY=true
 CONFIRM_DESTROY=false
 START_STACK=false
 HOST="${HOST:-localhost}"
+MYSQL_CONTAINER="${MYSQL_CONTAINER:-mysql}"
+INFRA_COMPOSE_FILE="${INFRA_COMPOSE_FILE:-docs/dev-ops/docker-compose-environment.yml}"
+APP_COMPOSE_FILE="${APP_COMPOSE_FILE:-docker-compose.yml}"
 RUN_SECURE=false
 ACCEPTANCE_START_EPOCH="$(date +%s)"
 GIT_SHA="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
@@ -66,7 +69,8 @@ if [ "$RUN_SECURE" = true ]; then
   : "${RABBITMQ_PASS:?RABBITMQ_PASS is required for secure acceptance}"
   : "${XXL_JOB_ADMIN_USER:?XXL_JOB_ADMIN_USER is required for secure acceptance}"
   : "${XXL_JOB_ADMIN_PASSWORD:?XXL_JOB_ADMIN_PASSWORD is required for secure acceptance}"
-  export APP_AUTH_DEV_USERS="${APP_AUTH_DEV_USERS:-${DEMO_USER_ID}:${DEMO_USER_PASSWORD},${DEMO_ADMIN_USER_ID}:${DEMO_ADMIN_PASSWORD}}"
+  export APP_AUTH_SEED_USERS="${APP_AUTH_SEED_USERS:-${DEMO_USER_ID}:${DEMO_USER_PASSWORD},${DEMO_ADMIN_USER_ID}:${DEMO_ADMIN_PASSWORD}}"
+  export AUTH_SEED_ADMIN_USER_IDS="${AUTH_SEED_ADMIN_USER_IDS:-$DEMO_ADMIN_USER_ID}"
   export ADMIN_DEV_TOKEN="${ADMIN_DEV_TOKEN:-$ADMIN_TOKEN}"
 fi
 
@@ -129,7 +133,7 @@ save_failure_artifacts() {
   } >"${dir}/meta.txt"
 
   docker compose ps >"${dir}/compose-ps.txt" 2>&1 || true
-  docker compose -f docs/dev-ops/docker-compose-environment.yml ps >"${dir}/infra-ps.txt" 2>&1 || true
+  docker compose -f "$INFRA_COMPOSE_FILE" ps >"${dir}/infra-ps.txt" 2>&1 || true
 
   local svc
   for svc in big-market-gateway big-market-auth-service big-market-admin-service \
@@ -245,7 +249,7 @@ if [ "$MODE" = "fresh" ]; then
   begin_gate "destroy volumes"
   echo "Stopping stacks and removing volumes..."
   docker compose down -v 2>/dev/null || true
-  docker compose -f docs/dev-ops/docker-compose-environment.yml down -v 2>/dev/null || true
+  docker compose -f "$INFRA_COMPOSE_FILE" down -v 2>/dev/null || true
   pass_gate "destroy volumes"
 fi
 
@@ -263,14 +267,14 @@ fi
 
 # ── Docker：可选启动，但始终要求健康检查通过 ──────────────────────────────
 
-COMPOSE_FILES=(-f docker-compose.yml)
-if [ "$RUN_SECURE" = true ]; then
+COMPOSE_FILES=(-f "$APP_COMPOSE_FILE")
+if [ "$RUN_SECURE" = true ] && [ "$APP_COMPOSE_FILE" = docker-compose.yml ]; then
   COMPOSE_FILES+=(-f docker-compose.secure.yml)
 fi
 
 if [ "$START_STACK" = true ]; then
   begin_gate "start stack"
-  if ! docker compose -f docs/dev-ops/docker-compose-environment.yml up -d mysql redis rabbitmq nacos xxl-job-admin elasticsearch; then
+  if ! docker compose -f "$INFRA_COMPOSE_FILE" up -d mysql redis rabbitmq nacos xxl-job-admin elasticsearch; then
     fail_gate "infra docker up"
   fi
   if ! ./scripts/apply-stack-migrations.sh; then
@@ -283,7 +287,7 @@ if [ "$START_STACK" = true ]; then
 else
   echo "Gate: start stack (skipped — no --start-stack; will only health-check)"
   # 如果 MySQL 已启动，仍执行迁移（可幂等；MySQL 未启动时软失败）。
-  if docker exec mysql mysqladmin ping -uroot -p"${MYSQL_ROOT_PASSWORD:-123456}" --silent 2>/dev/null; then
+  if docker exec "$MYSQL_CONTAINER" mysqladmin ping -uroot -p"${MYSQL_ROOT_PASSWORD:-123456}" --silent 2>/dev/null; then
     begin_gate "apply-stack-migrations"
     if ! ./scripts/apply-stack-migrations.sh; then
       fail_gate "apply-stack-migrations"

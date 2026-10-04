@@ -17,8 +17,10 @@
     <div class="admin-user-badge" id="adminUserBadge">未登录</div>
     <nav>
       <a href="#activity">📋 活动配置</a>
+      <a href="#pools">限时活动奖池</a>
       <a href="#awards">🏆 奖品配置</a>
       <a href="#assistant">🤖 AI 配置</a>
+      <a href="./platform-admin.html">平台预算与独立审核</a>
       <a href="#ops" style="border-top:1px solid #374151;padding-top:16px;margin-top:8px;">🔍 运维监控</a>
     </nav>
     <div class="admin-footer">
@@ -91,6 +93,19 @@
       <div id="configList" class="config-list"></div>
     </section>
 
+    <section id="pools" class="admin-panel">
+      <div class="panel-title"><h2>限时活动奖池</h2><button id="poolAdminRefresh" class="solid-button" type="button">刷新奖池</button></div>
+      <p>发布前按库存与奖励上界预留整池预算。规则保存后保持不变，新版本使用新编号；暂停后仍履约原订单。</p>
+      <form id="poolDraftForm">
+        <label for="poolDraftJson">活动与有限奖品草稿</label>
+        <textarea id="poolDraftJson" class="pool-draft-json" rows="16" required aria-describedby="poolDraftStatus"></textarea>
+        <button id="poolDraftExample" class="outline-button" type="button">填充首批示例</button>
+        <button class="solid-button" type="submit">保存不可变草稿</button>
+        <p id="poolDraftStatus" role="status">先填入编号、参与窗口、预算与奖品，再保存和发布。</p>
+      </form>
+      <div id="poolAdminList"></div>
+    </section>
+
     <!-- ===== 运维监控 ===== -->
     <section id="ops" class="admin-panel">
       <div class="panel-title">
@@ -129,5 +144,6 @@
 <script src="./config.js?v=__APP_VERSION__"></script>
 <script src="./api-client.js?v=__APP_VERSION__"></script>
 <script src="./admin.js?v=__APP_VERSION__"></script>
+<script src="./activity-pool-admin.js?v=__APP_VERSION__"></script>
 </body>
 </html>

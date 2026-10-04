@@ -1,9 +1,19 @@
 {
   "scripts": {
     "e2e": "playwright test",
-    "test": "playwright test"
+    "test": "playwright test",
+    "dev:web": "vite --config vite.config.ts",
+    "build:web": "vite build --config vite.config.ts",
+    "typecheck:web": "tsc -p tsconfig.json",
+    "preview:web": "vite preview --config vite.config.ts"
   },
   "devDependencies": {
-    "@playwright/test": "^1.54.0"
+    "@playwright/test": "^1.54.0",
+    "@types/node": "24.19.1",
+    "typescript": "7.0.2",
+    "vite": "8.3.2"
+  },
+  "engines": {
+    "node": ">=22.12.0"
   }
 }

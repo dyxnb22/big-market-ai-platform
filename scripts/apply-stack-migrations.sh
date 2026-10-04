@@ -11,6 +11,32 @@ STAMP_FILE="${STACK_MIGRATION_STAMP:-data/stack-migration-stamp}"
 
 echo "=== Stack migrations ==="
 
+AUTH_USER_SQL="$ROOT/docs/dev-ops/mysql/sql/z-auth-user.sql"
+if [ ! -f "$AUTH_USER_SQL" ]; then
+  echo "FAIL: auth-user migration SQL missing: $AUTH_USER_SQL" >&2
+  exit 1
+fi
+docker exec -i "$MYSQL_CONTAINER" mysql -uroot -p"$MYSQL_ROOT_PASSWORD" < "$AUTH_USER_SQL"
+echo "Auth credential table ensured. Existing passwords and account states are retained."
+
+AUTH_IDENTITY_SQL="$ROOT/docs/dev-ops/mysql/sql/z-identity-users.sql"
+if [ ! -f "$AUTH_IDENTITY_SQL" ]; then
+  echo "FAIL: auth identity migration SQL missing: $AUTH_IDENTITY_SQL" >&2
+  exit 1
+fi
+docker exec -i "$MYSQL_CONTAINER" mysql -uroot -p"$MYSQL_ROOT_PASSWORD" < "$AUTH_IDENTITY_SQL"
+echo "Auth login aliases and versioned roles ensured; business user IDs and existing access decisions are retained."
+
+CREDIT_AWARD_OUTBOX_SQL="$ROOT/docs/dev-ops/mysql/sql/z-credit-award-task-outbox.sql"
+if [ ! -f "$CREDIT_AWARD_OUTBOX_SQL" ]; then
+  echo "FAIL: award-credit outbox migration SQL missing: $CREDIT_AWARD_OUTBOX_SQL" >&2
+  exit 1
+fi
+# 初始化中断或旧卷尚未执行此文件时，必须在 message-job 启动校验前补齐分片。
+# 原 DDL 使用 CREATE TABLE IF NOT EXISTS，保留已有发奖记录与业务来源唯一键。
+docker exec -i "$MYSQL_CONTAINER" mysql -uroot -p"$MYSQL_ROOT_PASSWORD" < "$CREDIT_AWARD_OUTBOX_SQL"
+echo "Award-credit outbox shards ensured without changing existing receipts."
+
 ./scripts/apply-reconcile-ddl.sh
 ./scripts/apply-xxl-job-seeds.sh
 
@@ -29,6 +55,54 @@ if [ ! -f "$HISTORY_INDEX_SQL" ]; then
 fi
 docker exec -i "$MYSQL_CONTAINER" mysql -uroot -p"$MYSQL_ROOT_PASSWORD" < "$HISTORY_INDEX_SQL"
 echo "History-query composite index migration applied (V20260812__history_query_indexes)."
+
+CHAT_INVOCATION_SQL="$ROOT/docs/dev-ops/mysql/sql/z-chat-invocation-bills.sql"
+if [ ! -f "$CHAT_INVOCATION_SQL" ]; then
+  echo "FAIL: chat invocation migration SQL missing: $CHAT_INVOCATION_SQL" >&2
+  exit 1
+fi
+docker exec -i "$MYSQL_CONTAINER" mysql -uroot -p"$MYSQL_ROOT_PASSWORD" < "$CHAT_INVOCATION_SQL"
+echo "Durable chat invocation and bill tables applied (V20261003__chat_invocation_bills)."
+
+CREDIT_GRANT_SQL="$ROOT/docs/dev-ops/mysql/sql/z-credit-grant-operations.sql"
+if [ ! -f "$CREDIT_GRANT_SQL" ]; then
+  echo "FAIL: credit grant operation migration SQL missing: $CREDIT_GRANT_SQL" >&2
+  exit 1
+fi
+docker exec -i "$MYSQL_CONTAINER" mysql -uroot -p"$MYSQL_ROOT_PASSWORD" < "$CREDIT_GRANT_SQL"
+echo "Reward grant operation receipts applied (V20261003__credit_grant_operations)."
+
+REWARD_CLAIMS_SQL="$ROOT/docs/dev-ops/mysql/sql/z-reward-claims.sql"
+if [ ! -f "$REWARD_CLAIMS_SQL" ]; then
+  echo "FAIL: reward claim migration SQL missing: $REWARD_CLAIMS_SQL" >&2
+  exit 1
+fi
+docker exec -i "$MYSQL_CONTAINER" mysql -uroot -p"$MYSQL_ROOT_PASSWORD" < "$REWARD_CLAIMS_SQL"
+echo "Reward claims and paused recovery handlers seeded (V20261003__reward_claims)."
+
+SIGN_REWARD_SQL="$ROOT/docs/dev-ops/mysql/sql/z-calendar-sign-rewards.sql"
+if [ ! -f "$SIGN_REWARD_SQL" ]; then
+  echo "FAIL: calendar sign reward migration SQL missing: $SIGN_REWARD_SQL" >&2
+  exit 1
+fi
+docker exec -i "$MYSQL_CONTAINER" mysql -uroot -p"$MYSQL_ROOT_PASSWORD" < "$SIGN_REWARD_SQL"
+echo "Random sign rule seed applied (V20261003__calendar_sign_rewards); sign mode remains legacy by default."
+
+POOL_SQL="$ROOT/docs/dev-ops/mysql/sql/z-reward-prize-pools.sql"
+if [ ! -f "$POOL_SQL" ]; then
+  echo "FAIL: activity pool migration SQL missing: $POOL_SQL" >&2
+  exit 1
+fi
+docker exec -i "$MYSQL_CONTAINER" mysql -uroot -p"$MYSQL_ROOT_PASSWORD" < "$POOL_SQL"
+echo "Bounded activity pool tables and paused recovery seeded (V20261003__activity_prize_pools)."
+
+TASK_PROGRESS_SQL="$ROOT/docs/dev-ops/mysql/sql/z-task-progress.sql"
+if [ ! -f "$TASK_PROGRESS_SQL" ]; then
+  echo "FAIL: task progress migration SQL missing: $TASK_PROGRESS_SQL" >&2
+  exit 1
+fi
+docker exec -i "$MYSQL_CONTAINER" mysql -uroot -p"$MYSQL_ROOT_PASSWORD" < "$TASK_PROGRESS_SQL"
+echo "Task event receipts and lifetime qualification ensured; new event producers remain disabled by default."
 
 NACOS_PLATFORM_SQL="$ROOT/docs/dev-ops/mysql/sql/z-nacos-platform-config.sql"
 if [ ! -f "$NACOS_PLATFORM_SQL" ]; then
@@ -120,7 +194,49 @@ mysql_query() {
   docker exec "$MYSQL_CONTAINER" mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -N -e "$1" 2>/dev/null
 }
 
+identity_columns=$(mysql_query "SELECT COUNT(*) FROM information_schema.columns
+  WHERE table_schema='big_market' AND table_name='auth_user'
+  AND column_name IN ('login_name','token_version','roles_initialized');")
+identity_tables=$(mysql_query "SELECT COUNT(*) FROM information_schema.tables
+  WHERE table_schema='big_market' AND table_name IN ('auth_user_role','auth_identity_lock');")
+identity_index=$(mysql_query "SELECT COUNT(DISTINCT index_name) FROM information_schema.statistics
+  WHERE table_schema='big_market' AND table_name='auth_user' AND index_name='uq_auth_user_login_name';")
+if [ "${identity_columns:-0}" != "3" ] || [ "${identity_tables:-0}" != "2" ] || [ "${identity_index:-0}" != "1" ]; then
+  echo "FAIL: auth identity migration incomplete" >&2
+  exit 1
+fi
+echo "  OK  auth identity columns, role tables and unique login aliases"
+
 for schema in big_market_01 big_market_02; do
+  award_outbox_tables=$(mysql_query "SELECT COUNT(*) FROM information_schema.tables
+    WHERE table_schema='${schema}' AND table_name IN
+      ('credit_award_task_000','credit_award_task_001','credit_award_task_002','credit_award_task_003');")
+  award_outbox_keys=$(mysql_query "SELECT COUNT(*) FROM information_schema.statistics
+    WHERE table_schema='${schema}' AND table_name IN
+      ('credit_award_task_000','credit_award_task_001','credit_award_task_002','credit_award_task_003')
+      AND index_name='uq_award_order_id' AND non_unique=0
+      AND ((seq_in_index=1 AND column_name='user_id') OR (seq_in_index=2 AND column_name='award_order_id'));")
+  if [ "${award_outbox_tables:-0}" != "4" ] || [ "${award_outbox_keys:-0}" != "8" ]; then
+    echo "FAIL: ${schema} award-credit outbox shards or idempotency keys missing" >&2
+    exit 1
+  fi
+  echo "  OK  ${schema} award-credit outbox shards and unique business keys"
+  expansion_tables=$(mysql_query "SELECT COUNT(*) FROM information_schema.tables
+    WHERE table_schema='${schema}' AND table_name IN ('chat_invocation','credit_grant_operation','user_reward_claim');")
+  if [ "${expansion_tables:-0}" != "3" ]; then
+    echo "FAIL: ${schema} expansion tables incomplete" >&2
+    exit 1
+  fi
+  echo "  OK  ${schema} expansion tables"
+  progress_tables=$(mysql_query "SELECT COUNT(*) FROM information_schema.tables
+    WHERE table_schema='${schema}' AND table_name IN ('user_task_event','user_reward_task_progress');")
+  progress_source_index=$(mysql_query "SELECT COUNT(DISTINCT index_name) FROM information_schema.statistics
+    WHERE table_schema='${schema}' AND table_name='user_task_event' AND index_name='uq_task_event_source';")
+  if [ "${progress_tables:-0}" != "2" ] || [ "${progress_source_index:-0}" != "1" ]; then
+    echo "FAIL: ${schema} task progress tables or source uniqueness missing" >&2
+    exit 1
+  fi
+  echo "  OK  ${schema} task event receipts and progress"
   task_retry_columns=$(mysql_query "SELECT COUNT(*) FROM information_schema.columns
     WHERE table_schema='${schema}' AND table_name='task'
       AND column_name IN ('retry_count','next_retry_time','last_error');")
@@ -157,6 +273,25 @@ for schema in big_market_01 big_market_02; do
   fi
   echo "  OK  ${schema}.raffle_quota_decrement_ledger_000..003"
 done
+
+reward_handlers=$(mysql_query "SELECT COUNT(DISTINCT j.executor_handler) FROM xxl_job.xxl_job_info j
+  JOIN xxl_job.xxl_job_group g ON g.id=j.job_group WHERE g.app_name='big-market-message-job'
+  AND j.executor_handler IN ('RewardClaimReconcileJob_DB1','RewardClaimReconcileJob_DB2');")
+if [ "${reward_handlers:-0}" != "2" ]; then
+  echo "FAIL: reward recovery handler seeds missing for big-market-message-job" >&2
+  exit 1
+fi
+echo "  OK  reward recovery seeds (runtime registration still needs separate confirmation)"
+
+pool_tables=$(mysql_query "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='big_market'
+  AND table_name IN ('activity_prize_pool','activity_pool_prize','activity_pool_ticket','activity_pool_audit');")
+pool_handler=$(mysql_query "SELECT COUNT(*) FROM xxl_job.xxl_job_info j JOIN xxl_job.xxl_job_group g ON g.id=j.job_group
+  WHERE g.app_name='big-market-message-job' AND j.executor_handler='ActivityPoolReconcileJob';")
+if [ "${pool_tables:-0}" != "4" ] || [ "${pool_handler:-0}" -lt 1 ]; then
+  echo "FAIL: activity pool tables or recovery seed missing" >&2
+  exit 1
+fi
+echo "  OK  activity pool tables and recovery seed (runtime registration still needs confirmation)"
 
 migration_count=$(mysql_query "SELECT COUNT(*) FROM big_market.schema_migration
   WHERE version='V20260719__bounded_retry_states';")

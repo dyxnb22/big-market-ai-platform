@@ -1,0 +1,288 @@
+/* 用户控制台。作用域仅限 user 页面，登录页和运营页沿用各自布局。 */
+body[data-page="user"] {
+  color-scheme: light;
+  --bg: #f5f7fb;
+  --sidebar-bg: #fff;
+  --sidebar-hover: #f2f5fa;
+  --surface: #fff;
+  --ink: #192b46;
+  --muted: #64748b;
+  --line: #e4eaf3;
+  --brand: #416bc5;
+  --brand-hover: #3157aa;
+  --brand-light: #edf3ff;
+  --green: #188266;
+  --green-light: #edf8f3;
+  --danger: #b83c4b;
+  --danger-light: #fff0f1;
+  --user-bubble: #416bc5;
+  --assistant-bubble: #f3f6fa;
+  --radius: 16px;
+  --radius-sm: 9px;
+  font-family: "SF Pro Text", "PingFang SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 14px;
+  line-height: 1.6;
+}
+body[data-page="user"] [hidden] { display: none !important; }
+body[data-page="user"] :is(a, button, input, textarea, summary):focus-visible {
+  outline: 3px solid #93b5f3;
+  outline-offset: 3px;
+}
+.ui-icon { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.icon-library { position: absolute; width: 0; height: 0; overflow: hidden; }
+.skip-link { position: fixed; top: -80px; left: 18px; z-index: 1000; padding: 10px 18px; background: white; border: 2px solid var(--brand); border-radius: 8px; }
+.skip-link:focus { top: 14px; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.console-shell { grid-template-columns: 228px minmax(0, 1fr); height: 100dvh; }
+.console-sidebar { padding: 24px 14px 16px; gap: 28px; background: var(--surface); height: 100dvh; overflow-y: auto; }
+.console-brand { display: flex; gap: 10px; align-items: center; padding: 0 10px; }
+.brand-mark { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px; background: var(--brand); color: white; }
+.brand-mark .ui-icon { width: 23px; height: 23px; }
+.brand-copy { display: grid; gap: 1px; }
+.brand-copy strong { font-size: 15px; font-weight: 650; letter-spacing: -.4px; }
+.brand-copy small { font-size: 10px; color: var(--muted); letter-spacing: .2px; }
+.nav-group + .nav-group { margin-top: 22px; }
+.nav-group-label { padding: 0 15px; margin-bottom: 8px; font-size: 11px; color: var(--muted); }
+.console-nav-link { display: flex; align-items: center; gap: 12px; padding: 11px 14px; margin: 3px 0; border-radius: 9px; font-size: 13px; color: #526078; font-weight: 500; }
+.console-nav-link .ui-icon { width: 18px; height: 18px; }
+.console-nav-link:hover { background: var(--sidebar-hover); color: var(--ink); }
+.console-nav-link.active { background: var(--brand-light); color: var(--brand); font-weight: 650; }
+.console-sidebar .sidebar-footer { margin-top: auto; padding: 16px 10px 0; border-top: 1px solid var(--line); flex: none; }
+.console-sidebar .sidebar-link { padding: 8px 0; }
+.console-sidebar .status-strip { padding: 12px 0 0; font-size: 11px; }
+.console-sidebar .conversation-list { padding: 0; max-height: 250px; flex: none; }
+.console-sidebar .conversation-item { padding: 8px 12px; }
+.console-sidebar .conv-preview { display: none; }
+.console-sidebar .conv-menu-btn { display: flex; }
+.console-sidebar .conv-content { text-align: left; }
+.console-sidebar .new-chat-btn { margin: 0 0 12px; width: 100%; }
+.console-main { min-width: 0; display: flex; flex-direction: column; height: 100dvh; }
+.console-toolbar { height: 68px; flex: none; padding: 0 32px; display: flex; align-items: center; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--line); background: var(--surface); }
+.toolbar-leading, .toolbar-actions { display: flex; align-items: center; gap: 16px; min-width: 0; }
+.toolbar-breadcrumb { display: flex; align-items: center; gap: 12px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.toolbar-breadcrumb strong { color: var(--ink); font-weight: 500; }
+.console-toolbar .credit-badge { border: none; background: var(--brand-light); color: var(--brand); font-size: 12px; padding: 6px 12px; font-weight: 600; }
+.console-toolbar .user-menu-btn { background: white; padding: 4px 6px; border: none; color: var(--ink); max-width: 160px; }
+.toolbar-avatar { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: #eaf0f9; color: var(--brand); font-size: 12px; font-weight: 650; }
+#userNameBadge { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.workspace-scroll { overflow-y: auto; flex: 1; min-height: 0; padding: 32px; scroll-behavior: auto; }
+.workspace-view { width: 100%; max-width: 1400px; margin: 0 auto; }
+.workspace-view h1 { font-size: 25px; font-weight: 650; letter-spacing: -.6px; line-height: 1.35; outline: none; }
+.page-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 26px; }
+.page-heading p { color: var(--muted); margin-top: 6px; font-size: 13px; max-width: 72ch; }
+.console-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 38px; padding: 8px 15px; border: 1px solid var(--line); border-radius: 8px; background: white; color: var(--ink); font-size: 12px; font-weight: 550; white-space: nowrap; }
+.console-button:hover { background: var(--sidebar-hover); border-color: #c4d2e7; }
+.console-button.primary { background: var(--brand); border-color: var(--brand); color: white; }
+.console-button.primary:hover { background: var(--brand-hover); }
+.console-button .ui-icon { width: 15px; height: 15px; }
+.console-button:disabled { opacity: .55; cursor: default; }
+.surface-card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 24px; min-width: 0; }
+.card-heading { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 18px; }
+.card-heading h2 { font-size: 15px; font-weight: 650; }
+.card-heading p { color: var(--muted); font-size: 12px; margin-top: 4px; }
+.subtle-label { font-size: 12px; color: var(--muted); }
+.overview-welcome { display: grid; grid-template-columns: minmax(0, 1fr) 310px; padding: 0; overflow: hidden; }
+.welcome-account { padding: 30px; }
+.welcome-account h2 { font-size: 22px; font-weight: 600; letter-spacing: -.5px; }
+.welcome-account > p { color: var(--muted); margin-top: 6px; font-size: 13px; }
+.account-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 30px; }
+.account-metric { padding: 0 18px; border-left: 1px solid var(--line); }
+.account-metric:first-child { padding-left: 0; border-left: 0; }
+.account-metric span { display: block; font-size: 12px; color: var(--muted); }
+.account-metric strong { display: block; font-size: 30px; font-weight: 550; letter-spacing: -.6px; font-variant-numeric: tabular-nums; margin: 7px 0; line-height: 1.2; }
+.account-metric small { color: var(--muted); font-size: 11px; }
+.overview-wallet { background: #edf3ff; padding: 28px; border-left: 1px solid #dfe8fb; display: flex; flex-direction: column; align-items: flex-start; }
+.wallet-caption { display: flex; gap: 9px; align-items: center; color: #4c66a0; font-size: 12px; }
+.balance-amount { font-size: 40px; font-weight: 550; line-height: 1.25; letter-spacing: -1px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; margin: 16px 0 8px; }
+.balance-amount small { font-size: 12px; font-weight: 400; letter-spacing: 0; margin-left: 6px; color: var(--muted); }
+.balance-status { color: var(--muted); font-size: 11px; margin-bottom: 18px; }
+.overview-wallet .console-button { margin-top: auto; background: #fff; border-color: #d8e2f4; }
+.overview-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin-top: 22px; }
+.quick-card { display: flex; flex-direction: column; align-items: flex-start; padding: 24px; }
+.quick-icon { width: 38px; height: 38px; border-radius: 11px; background: var(--brand-light); color: var(--brand); display: grid; place-items: center; margin-bottom: 18px; }
+.quick-icon.mint { background: #eff8f3; color: #2e866a; }
+.quick-icon.lilac { background: #f3f0fc; color: #8070a9; }
+.quick-card h2 { font-size: 15px; font-weight: 600; }
+.quick-card p { color: var(--muted); font-size: 12px; line-height: 1.8; margin: 8px 0 20px; }
+.quick-card .console-button { margin-top: auto; }
+.overview-activity { margin-top: 22px; display: flex; justify-content: space-between; align-items: center; gap: 24px; }
+.overview-activity h2 { font-size: 15px; margin-bottom: 4px; }
+.overview-activity p { color: var(--muted); font-size: 12px; }
+.overview-activity .activity-tag { margin: 0 0 8px; }
+.activity-tag { display: inline-flex; border: 1px solid var(--line); background: #f8fafd; border-radius: 6px; padding: 3px 8px; font-size: 10px; color: var(--muted); }
+.status-note { display: flex; align-items: flex-start; gap: 10px; margin: 20px 0 0; color: var(--muted); font-size: 12px; line-height: 1.75; }
+.status-note .ui-icon { width: 16px; height: 16px; margin-top: 2px; }
+.activities-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 22px; align-items: start; }
+.panel-stack { display: grid; gap: 22px; min-width: 0; }
+.console-shell .history-panel { margin: 0; padding: 0; border: 0; }
+.console-shell .history-panel h4 { margin-bottom: 18px; font-size: 15px; }
+.console-shell .history-empty { text-align: center; padding: 26px 16px; color: var(--muted); font-size: 12px; line-height: 1.8; }
+.console-shell .history-item { border: 1px solid var(--line); background: #fafbfd; border-radius: 10px; padding: 16px; }
+.console-shell .history-state { font-weight: 500; margin-left: 8px; padding: 3px 7px; font-size: 10px; line-height: 1.5; white-space: normal; }
+.console-shell .state-pending { background: #fff6e7; color: #8e651b; }
+.console-shell .state-done { background: var(--green-light); color: var(--green); }
+.console-shell .state-fail { background: var(--danger-light); color: var(--danger); }
+.console-shell .action-btn { width: auto; min-height: 36px; padding: 8px 13px; font-size: 12px; border-radius: 8px; }
+.console-shell .action-btn.primary { background: var(--brand); color: #fff; }
+.console-shell .activity-pool-card { gap: 10px; margin-bottom: 16px; padding: 20px; }
+.console-shell .pool-prizes { font-size: 12px; }
+.console-shell .reward-task-message { color: var(--muted); }
+.console-shell .reward-task-progress { margin: 10px 0 0; font-size: 13px; color: var(--muted); }
+.sign-summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 16px; }
+.sign-summary strong { color: var(--brand); font-size: 15px; font-weight: 550; }
+.sign-rule { color: var(--muted); font-size: 12px; line-height: 1.8; margin: 14px 0; }
+.sign-message { color: var(--muted); font-size: 12px; margin-top: 12px; line-height: 1.8; }
+.wallet-summary { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 22px; margin-bottom: 22px; }
+.wallet-balance-card { background: #edf3ff; border-color: #dfe8fb; }
+.wallet-balance-card .balance-amount { margin-top: 18px; }
+.wallet-exchange p { font-size: 12px; color: var(--muted); margin-bottom: 14px; line-height: 1.8; }
+.data-surface { padding: 0; overflow: hidden; }
+.data-surface > .card-heading { padding: 22px 24px 0; margin-bottom: 20px; }
+.data-table-wrap { width: 100%; overflow-x: auto; }
+.data-table { border-collapse: collapse; width: 100%; font-size: 12px; text-align: left; }
+.data-table th { background: #f8fafd; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 12px 24px; color: var(--muted); font-weight: 500; white-space: nowrap; }
+.data-table td { padding: 17px 24px; border-bottom: 1px solid var(--line); vertical-align: middle; overflow-wrap: anywhere; }
+.data-table tbody tr:last-child td { border-bottom: 0; }
+.data-table tbody tr:hover { background: #fafcff; }
+.data-table .history-state { display: inline-flex; margin-left: 0; }
+.data-table .table-primary { display: block; font-weight: 550; color: var(--ink); }
+.data-table .table-secondary { display: block; color: var(--muted); font-size: 11px; margin-top: 4px; }
+.data-table .numeric { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.data-table .history-item { display: table-row; border: 0; border-radius: 0; padding: 0; background: transparent; }
+.table-empty { color: var(--muted); text-align: center; }
+.table-footer { border-top: 1px solid var(--line); padding: 15px 24px; color: var(--muted); font-size: 11px; }
+.usage-bill-controls { display: flex; gap: 10px; justify-content: flex-end; padding: 16px 24px; border-top: 1px solid var(--line); margin: 0; }
+.console-shell .usage-bill-items { display: table-row-group; max-height: none; overflow: visible; }
+.console-shell .usage-bill-controls .action-btn { flex: none; }
+.console-shell .data-table .ledger-in { color: var(--green); }
+.console-shell .data-table .ledger-out { color: var(--danger); }
+.console-shell .conv-title, .console-shell .conv-preview { display: block; }
+.rename-modal { margin: auto; border: 0; padding: 0; background: transparent; max-width: calc(100vw - 32px); }
+.rename-modal::backdrop { background: rgba(28, 44, 69, .3); }
+.rename-modal .dialog-card { box-shadow: none; }
+.usage-result-btn { color: var(--brand); padding: 6px 0; font-size: 12px; white-space: nowrap; }
+.bill-dialog { margin: auto; width: min(580px, calc(100vw - 32px)); max-height: calc(100dvh - 40px); padding: 0; border: 1px solid var(--line); border-radius: 16px; background: white; color: var(--ink); box-shadow: var(--shadow-lg); }
+.bill-dialog::backdrop { background: rgba(28, 44, 69, .3); }
+.bill-dialog-header { display: flex; align-items: center; justify-content: space-between; padding: 20px 24px; border-bottom: 1px solid var(--line); }
+.bill-dialog-header h2 { font-size: 17px; }
+.bill-dialog-body { padding: 24px; overflow-wrap: anywhere; }
+.bill-facts { display: grid; grid-template-columns: 100px minmax(0, 1fr); gap: 12px 20px; font-size: 12px; }
+.bill-facts dt { color: var(--muted); }
+.bill-facts dd { margin: 0; }
+.bill-dialog .usage-answer { margin-top: 18px; padding: 16px; background: #f8fafd; white-space: pre-wrap; font-size: 13px; line-height: 1.85; max-height: 300px; overflow-y: auto; }
+.bill-dialog .usage-result-btn { margin-top: 18px; }
+.settings-card { max-width: 720px; }
+.settings-card .user-profile { padding: 0 0 24px; border-bottom: 1px solid var(--line); margin-bottom: 24px; }
+.settings-card .user-avatar { width: 50px; height: 50px; border-radius: 14px; background: var(--brand-light); color: var(--brand); }
+.settings-facts { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 18px; margin: 24px 0; font-size: 13px; }
+.settings-facts dt { color: var(--muted); }
+.settings-facts dd { margin: 0; overflow-wrap: anywhere; }
+.identity-status { font-size: 12px; color: var(--muted); line-height: 1.8; margin: 12px 0; }
+.identity-field-note { display: block; color: var(--muted); font-size: 11px; margin-top: 4px; }
+.account-admin-panel { margin-top: 22px; }
+.account-lookup label, .account-access-fields > label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+.account-lookup > div { display: flex; gap: 10px; }
+.account-lookup input, .account-access-fields select { min-width: 0; border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; background: white; color: var(--ink); font-size: 14px; }
+.account-lookup input { flex: 1; }
+.account-access-fields { border: 0; margin: 20px 0 0; padding: 0; }
+.account-access-fields > legend { font-size: 14px; font-weight: 600; margin-bottom: 18px; }
+.account-access-fields select { width: 100%; }
+.account-role-options { border: 1px solid var(--line); border-radius: 9px; padding: 16px; margin: 18px 0; display: flex; flex-wrap: wrap; gap: 14px; }
+.account-role-options legend { padding: 0 6px; color: var(--muted); font-size: 12px; }
+.account-role-options label { display: flex; align-items: center; gap: 7px; font-size: 12px; }
+.settings-card .user-footer { margin-top: 24px; padding-top: 24px; border-top: 1px solid var(--line); }
+.settings-card .logout-btn { width: auto; padding: 9px 16px; border-radius: 8px; border-color: #ebc7cc; font-size: 12px; }
+.console-shell .chat-main { height: calc(100dvh - 132px); min-height: 430px; border: 1px solid var(--line); border-radius: 16px; background: white; overflow: hidden; }
+.console-shell .chat-header { background: white; padding: 18px 24px; }
+.console-shell .chat-header h1 { font-size: 17px; }
+.console-shell .chat-header h2 { font-size: 12px; color: var(--muted); font-weight: 400; margin-top: 2px; }
+.console-shell .welcome-message h1 { font-size: 30px; font-weight: 550; }
+.console-shell .welcome-message .welcome-sub { font-size: 13px; }
+.console-shell .message-list { padding: 24px; }
+.console-shell .composer { background: white; padding: 18px 24px; }
+.console-shell .composer-inner { border-radius: 12px; box-shadow: none; background: #f8fafd; }
+.console-shell .composer-hint { font-size: 11px; color: var(--muted); line-height: 1.8; }
+.console-shell .message .bubble { font-size: 14px; }
+.console-shell .side-drawer { width: 440px; z-index: 140; }
+.console-shell .side-drawer .drawer-header { padding: 22px 24px; }
+.console-shell .side-drawer .drawer-body { padding: 24px; }
+.console-shell .side-drawer .action-btn { width: 100%; }
+body[data-page="user"] .drawer-overlay { z-index: 130; background: rgba(28, 44, 69, .25); }
+.nav-toggle, .nav-close, .nav-backdrop { display: none; }
+@media (max-width: 1200px) {
+  .overview-welcome { grid-template-columns: minmax(0, 1fr) 260px; }
+  .welcome-account, .overview-wallet { padding: 24px; }
+  .account-metric { padding: 0 12px; }
+  .activities-layout { grid-template-columns: minmax(0, 1fr) 270px; }
+  .workspace-scroll { padding: 24px; }
+  .console-shell .chat-main { height: calc(100dvh - 116px); }
+}
+@media (max-width: 1050px) {
+  .overview-welcome { grid-template-columns: 1fr; }
+  .overview-wallet { border-left: 0; border-top: 1px solid #dfe8fb; }
+  .overview-wallet .balance-amount { margin-top: 10px; }
+  .activities-layout { grid-template-columns: 1fr; }
+}
+@media (max-width: 900px) {
+  .console-shell { grid-template-columns: minmax(0, 1fr); }
+  .console-sidebar { display: flex; position: fixed; top: 0; left: 0; width: 260px; max-width: calc(100vw - 48px); z-index: 160; transform: translateX(-100%); visibility: hidden; transition: transform .18s ease; }
+  .console-shell.nav-open .console-sidebar { transform: translateX(0); visibility: visible; }
+  .nav-open .nav-backdrop { display: block; position: fixed; inset: 0; z-index: 150; background: rgba(28, 44, 69, .3); }
+  .nav-toggle, .nav-close { display: inline-flex; align-items: center; justify-content: center; }
+  .nav-close { position: absolute; top: 6px; right: 6px; width: 32px; height: 32px; transition: none; }
+  .nav-toggle { width: 32px; height: 32px; }
+  .console-toolbar { height: 60px; padding: 0 20px; }
+  .toolbar-leading, .toolbar-actions { gap: 10px; }
+  .console-shell .chat-main { height: calc(100dvh - 108px); }
+}
+@media (max-width: 640px) {
+  .workspace-scroll { padding: 22px 16px; }
+  .console-toolbar { padding: 0 12px; }
+  .toolbar-breadcrumb > span, .toolbar-breadcrumb > svg { display: none; }
+  .toolbar-breadcrumb strong { font-size: 12px; }
+  .toolbar-actions { gap: 5px; }
+  .console-toolbar .credit-badge { padding: 5px 8px; font-size: 10px; }
+  .console-toolbar #userNameBadge { display: none; }
+  .console-toolbar .user-menu-btn { padding: 0; }
+  .console-toolbar .mobile-lottery-btn { display: inline-flex; padding: 5px 8px; border: 1px solid var(--line); border-radius: 7px; background: white; color: var(--ink); font-size: 11px; font-weight: 500; }
+  .workspace-view h1 { font-size: 22px; }
+  .page-heading { align-items: flex-start; gap: 10px; margin-bottom: 20px; }
+  .page-heading p { font-size: 12px; }
+  .page-heading > .console-button { padding: 7px 10px; min-height: 34px; }
+  .surface-card, .welcome-account, .overview-wallet { padding: 20px; }
+  .overview-welcome { padding: 0; }
+  .welcome-account h2 { font-size: 20px; }
+  .account-metrics { margin-top: 26px; }
+  .account-metric { padding: 0 10px; }
+  .account-metric span { font-size: 10px; }
+  .account-metric strong { font-size: 24px; }
+  .account-metric small { font-size: 10px; }
+  .overview-actions { grid-template-columns: 1fr; gap: 14px; margin-top: 16px; }
+  .quick-card { display: grid; grid-template-columns: 38px minmax(0, 1fr); gap: 0 14px; }
+  .quick-card .quick-icon { grid-row: 1 / 4; margin: 0; }
+  .quick-card p { margin-bottom: 14px; }
+  .quick-card .console-button { justify-self: start; }
+  .overview-activity { margin-top: 16px; align-items: flex-start; flex-direction: column; gap: 16px; }
+  .wallet-summary { grid-template-columns: 1fr; gap: 16px; }
+  .activities-layout, .panel-stack { gap: 16px; }
+  .data-surface { padding: 0; }
+  .data-surface > .card-heading { padding: 18px 18px 0; }
+  .data-table th, .data-table td { padding: 12px 16px; }
+  .data-table { min-width: 600px; }
+  .ledger-table { min-width: 540px; }
+  .usage-bill-controls, .table-footer { padding: 14px 18px; }
+  .settings-facts { grid-template-columns: 80px minmax(0, 1fr); font-size: 12px; }
+  .console-shell .chat-main { height: calc(100dvh - 104px); border-radius: 12px; }
+  .console-shell .chat-header, .console-shell .message-list { padding: 16px; }
+  .console-shell .composer { padding: 14px 12px; }
+  .console-shell .welcome-message h1 { font-size: 23px; }
+  .console-shell .welcome-message { padding: 12px; }
+  .console-shell .side-drawer { width: 100vw; max-width: 100vw; }
+  .console-shell .side-drawer .drawer-body { padding: 20px; }
+  .console-shell .wheel-wrap { width: min(280px, 100%); height: auto; aspect-ratio: 1; }
+  .console-shell .wheel { width: calc(100% - 20px); height: calc(100% - 20px); }
+  .console-shell .activity-pool-card { padding: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  body[data-page="user"] *, body[data-page="user"] *::before, body[data-page="user"] *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}

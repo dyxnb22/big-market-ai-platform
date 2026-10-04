@@ -22,6 +22,15 @@ function clearAuth() {
   localStorage.removeItem(CONFIG.AUTH_KEY);
 }
 
+/** 新聊天请求使用 14 字节随机数；旧请求号和其扣费／退款业务键保持原值。 */
+function createChatRequestId() {
+  var bytes = new Uint8Array(14);
+  window.crypto.getRandomValues(bytes);
+  var binary = "";
+  bytes.forEach(function(value) { binary += String.fromCharCode(value); });
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
 // ===== 统一 API 请求 =====
 /**
  * 发送统一 API 请求并集中处理错误。
@@ -50,6 +59,7 @@ function apiRequest(path, opts, ext) {
           var err = new Error(data && data.info ? data.info : "HTTP " + response.status);
           err.code = data && data.code ? data.code : String(response.status);
           err.status = response.status;
+          err.raw = data;
           throw err;
         }).catch(function(e) {
           if (e instanceof Error && e.code) throw e;
@@ -67,16 +77,18 @@ function apiRequest(path, opts, ext) {
     })
     .then(function(data) {
       if (data.code !== "0000") {
-        // Token 已过期或无效。
-        if (data.code === "0009" && ext.onAuthExpired) {
-          ext.onAuthExpired(data);
-        }
         var err = new Error(data.info || "业务错误 (" + data.code + ")");
         err.code = data.code;
         err.raw = data;
         throw err;
       }
       return data;
+    }).catch(function(error) {
+      if ((error.code === "0009" || error.status === 401) && path !== "/auth/login") {
+        if (ext.onAuthExpired) ext.onAuthExpired(error.raw || error);
+        if (auth.token) window.dispatchEvent(new CustomEvent("auth-session-expired"));
+      }
+      throw error;
     });
 }
 

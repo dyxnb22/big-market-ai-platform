@@ -462,7 +462,7 @@ function bindAdminNav() {
   function setActive() {
     var y = scrollRoot.scrollTop + 100;
     var current = sections[0];
-    sections.forEach(function(item) {
+    sections.slice().sort(function(a, b) { return a.sec.offsetTop - b.sec.offsetTop; }).forEach(function(item) {
       if (item.sec.offsetTop <= y) current = item;
     });
     links.forEach(function(l) { l.classList.remove("active"); });

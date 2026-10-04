@@ -24,6 +24,12 @@ public final class ResponseHttpStatusMapper {
         if ("0002".equals(code)) {
             return HttpStatus.BAD_REQUEST;
         }
+        if ("AI_REQUEST_NOT_FOUND".equals(code)) {
+            return HttpStatus.NOT_FOUND;
+        }
+        if (java.util.Set.of("GAME_NOT_ACCEPTED", "AI_NOT_ACCEPTED", "KEY_NOT_ACCEPTED", "TOOL_NOT_ACCEPTED").contains(code)) {
+            return HttpStatus.BAD_REQUEST;
+        }
         if ("0003".equals(code)) {
             return HttpStatus.CONFLICT;
         }

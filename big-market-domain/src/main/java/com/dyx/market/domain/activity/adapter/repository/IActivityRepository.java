@@ -114,17 +114,17 @@ public interface IActivityRepository {
      * raffle_quota_decrement_ledger 账本提供幂等保护。
      *
      * 该方法是 AccountQuotaServiceRPC.decrementQuota 的本地实现基础。
-     * 使用相同 outBusinessNo 重复调用时，账本唯一键冲突会被视为“已经扣减”，直接返回 true，
-     * 不会再次消费额度。
+     * 使用相同 outBusinessNo 重复调用时读取原账本：applied 返回 true，不会再次消费；
+     * rolled_back 返回 false，取消的原号不能再次接受。
      *
-     * @return true 表示额度已扣减或该 outBusinessNo 已经扣减；false 表示额度不足，应拒绝抽奖
+     * @return true 表示原额度扣减有效；false 表示额度不足或原号已取消，应拒绝抽奖
      */
     boolean decrementQuotaWithLedger(String userId, Long activityId, String outBusinessNo);
 
     /**
      * 原子回滚此前扣减的一次额度（Saga 补偿）。
      *
-     * 回滚由账本状态保护：没有账本行时安全空操作并返回 true；状态已是 rolled_back 时幂等返回 true；
+     * 回滚由账本状态保护：没有账本行时保存原唯一键的 rolled_back 墓碑后返回 true；状态已是 rolled_back 时幂等返回 true；
      * 状态为 applied 时通过 CAS 将 applied 迁移为 rolled_back，并恢复总/月/日剩余量。
      *
      * @return 所有安全场景均返回 true；返回 false 时调用方应记录日志，但不能盲目重复补偿

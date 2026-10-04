@@ -38,4 +38,12 @@ public class ChatbotAskResponseDTO implements Serializable {
     /** 扣费后的最新积分余额 */
     private BigDecimal creditBalance;
 
+    /** 客户端请求编号；可用于查询当前用户的持久账单。 */
+    private String requestId;
+
+    /** 持久调用编号；匿名兼容入口不创建此凭据。 */
+    private String invocationId;
+
+    private String invocationState;
+
 }

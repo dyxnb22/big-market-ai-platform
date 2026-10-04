@@ -26,12 +26,14 @@ public class OperationalAuthInterceptor implements HandlerInterceptor {
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
-        if (!adminAccessService.hasAdminAccess(
-                request.getHeader("X-Admin-Token"), request.getHeader("Authorization"))) {
+        String operator = adminAccessService.authenticatedOperator(
+                request.getHeader("X-Admin-Token"), request.getHeader("Authorization"));
+        if (operator == null) {
             writeError(response);
             return false;
         }
         request.setAttribute(OperationalAuthConstants.AUTH_PASSED_ATTR, Boolean.TRUE);
+        request.setAttribute(OperationalAuthConstants.OPERATOR_ATTR, operator);
         return true;
     }
 

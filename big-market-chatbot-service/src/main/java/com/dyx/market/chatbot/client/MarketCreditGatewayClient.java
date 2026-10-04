@@ -2,6 +2,7 @@ package com.dyx.market.chatbot.client;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.dyx.market.types.exception.AppException;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Value;
@@ -122,7 +123,11 @@ public class MarketCreditGatewayClient {
                 if ("0000".equals(root.path("code").asText()) && !root.path("data").isNull()) {
                     return new BigDecimal(root.path("data").asText());
                 }
-                throw new IllegalStateException(root.path("info").asText("积分操作失败"));
+                String code = root.path("code").asText();
+                if (!code.isBlank() && !"0000".equals(code)) {
+                    throw new AppException(code, root.path("info").asText("积分操作失败"));
+                }
+                throw new IllegalStateException("积分操作响应缺少已确认余额");
             }
         } catch (RuntimeException e) {
             throw e;
