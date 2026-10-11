@@ -157,10 +157,6 @@ function initApp() {
     renderCreditLedger();
   });
 
-  function isRandomCreditAward(title) {
-    return title && String(title).indexOf("随机积分") >= 0;
-  }
-
   function mirror(selector, value) {
     document.querySelectorAll(selector).forEach(function(el) { el.textContent = value; });
   }
@@ -180,15 +176,7 @@ function initApp() {
     return apiRequest(path, Object.assign({ method: "POST", body: "{}" }, extra || {}));
   }
 
-  function formatTime(ts) {
-    if (ts == null) return "时间待确认";
-    var date = new Date(ts);
-    return isNaN(date.getTime()) ? "时间待确认" : date.toLocaleString();
-  }
-
-  // ---- 服务端历史记录（抽奖记录 / 积分流水均来自服务端持久化数据）----
-  // completed 只证明发放已被持久接管，不单独证明账户到账。
-  var AWARD_STATE_LABEL = { create: "发放中", completed: "发放已接管", complete: "发放已接管", fail: "发放失败" };
+  // formatTime / isRandomCreditAward / AWARD_STATE_LABEL 已迁至 src/console-shared.ts（TS 检查），经 window.ConsoleShared 桥接。
 
   function isActivitiesOpen() {
     return workspace.activePage() === "activities";
@@ -229,11 +217,11 @@ function initApp() {
       d.drawHistoryList.innerHTML = list.length
         ? list.map(function(item) {
             var stateKey = String(item.awardState || "").toLowerCase();
-            var stateLabel = AWARD_STATE_LABEL[stateKey] || "状态待确认";
+            var stateLabel = window.ConsoleShared.AWARD_STATE_LABEL[stateKey] || "状态待确认";
             var stateClass = stateKey === "fail" ? "state-fail" : "state-pending";
             return '<div class="history-item"><strong>' + esc(item.awardTitle || "奖品") +
               (stateLabel ? ' <span class="history-state ' + stateClass + '">' + esc(stateLabel) + '</span>' : '') +
-              '</strong><span>' + esc(formatTime(item.awardTime)) + '</span></div>';
+              '</strong><span>' + esc(window.ConsoleShared.formatTime(item.awardTime)) + '</span></div>';
           }).join("")
         : '<p class="history-empty">暂无记录</p>';
     }).catch(function() {
@@ -258,7 +246,7 @@ function initApp() {
               '</span><span class="table-secondary">' + esc(item.orderId || "订单号待确认") + '</span></td><td>' +
               (knownDirection ? (reverse ? "支出" : "收入") : "方向待确认") + '</td><td class="numeric ' +
               (knownDirection && knownAmount ? (reverse ? "ledger-out" : "ledger-in") : "") + '">' + esc(amount) +
-              '</td><td>' + esc(formatTime(item.createTime)) + '</td></tr>';
+              '</td><td>' + esc(window.ConsoleShared.formatTime(item.createTime)) + '</td></tr>';
           }).join("");
       d.creditLedgerList.innerHTML = '<div class="data-table-wrap" role="region" aria-label="积分流水表，可横向滚动" tabindex="0"><table class="data-table ledger-table"><thead><tr><th scope="col">交易与订单</th><th scope="col">方向</th><th scope="col">积分变动</th><th scope="col">时间</th></tr></thead><tbody>' +
         (rows || '<tr><td colspan="4" class="table-empty">暂无积分流水，参与活动后可在这里查看记录。</td></tr>') + '</tbody></table></div>';
@@ -554,7 +542,7 @@ function initApp() {
       var seg = 360 / awards.length;
       rotation = (rotation + 1440 + (360 - idx * seg - seg / 2)) % 5760;
       d.wheel.style.transform = "rotate(" + rotation + "deg)";
-      var displayTitle = isRandomCreditAward(title) ? title + "（到账状态请查看钱包流水）" : title;
+      var displayTitle = window.ConsoleShared.isRandomCreditAward(title) ? title + "（到账状态请查看钱包流水）" : title;
       d.drawResult.textContent = "恭喜获得：" + displayTitle;
       refreshHistoriesIfVisible();
       setTimeout(function() { loadCampaign(); }, 1200);
