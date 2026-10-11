@@ -24,6 +24,7 @@ services:
         MODULE_NAME: big-market-auth-service
     image: big-market-auth-service:${APP_IMAGE_TAG:-dev}
     container_name: big-market-auth-service
+    mem_limit: 768m
     restart: "no"
     ports:
       - "8081:8081"
@@ -68,6 +69,7 @@ services:
         MODULE_NAME: big-market-admin-service
     image: big-market-admin-service:${APP_IMAGE_TAG:-dev}
     container_name: big-market-admin-service
+    mem_limit: 768m
     restart: "no"
     ports:
       - "8082:8082"
@@ -115,6 +117,7 @@ services:
         MODULE_NAME: big-market-chatbot-service
     image: big-market-chatbot-service:${APP_IMAGE_TAG:-dev}
     container_name: big-market-chatbot-service
+    mem_limit: 768m
     restart: "no"
     ports:
       - "8084:8084"
@@ -173,6 +176,7 @@ services:
         MODULE_NAME: big-market-market-service
     image: big-market-market-service:${APP_IMAGE_TAG:-dev}
     container_name: big-market-market-service
+    mem_limit: 768m
     restart: "no"
     ports:
       - "8083:8083"
@@ -250,6 +254,7 @@ services:
         MODULE_NAME: big-market-message-job-service
     image: big-market-message-job-service:${APP_IMAGE_TAG:-dev}
     container_name: big-market-message-job-service
+    mem_limit: 768m
     restart: "no"
     ports:
       - "8085:8085"
@@ -298,6 +303,7 @@ services:
         MODULE_NAME: big-market-account-service
     image: big-market-account-service:${APP_IMAGE_TAG:-dev}
     container_name: big-market-account-service
+    mem_limit: 768m
     restart: "no"
     ports:
       - "8086:8086"
@@ -339,6 +345,17 @@ services:
         MODULE_NAME: big-market-gateway
     image: big-market-gateway:${APP_IMAGE_TAG:-dev}
     container_name: big-market-gateway
+    mem_limit: 768m
+    # 企业实践参考（默认关闭）：
+    # restart: unless-stopped          # 生产自愈
+    # logging:
+    #   driver: json-file
+    #   options:
+    #     max-size: "50m"              # 防 json 日志撑爆磁盘
+    #     max-file: "5"
+    # deploy:
+    #   resources:
+    #     limits: { cpus: "1.0" }      # CPU 配额（mem_limit 已启用）
     restart: "no"
     ports:
       - "8080:8080"

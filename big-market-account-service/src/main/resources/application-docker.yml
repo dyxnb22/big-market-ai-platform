@@ -7,6 +7,11 @@ spring:
 mini-db-router:
   jdbc:
     datasource:
+      # 企业实践参考（默认关闭）：
+      # hikari-augment:
+      #   leak-detection-threshold: 30000  # 连接泄漏排查
+      #   max-lifetime: 1800000            # 小于 MySQL wait_timeout
+      #   keepalive-time: 30000            # 防防火墙静默断连
       db00:
         url: jdbc:mysql://${MYSQL_HOST:mysql}:${MYSQL_PORT:3306}/big_market?useUnicode=true&characterEncoding=utf8&autoReconnect=true&zeroDateTimeBehavior=convertToNull&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
       db01:

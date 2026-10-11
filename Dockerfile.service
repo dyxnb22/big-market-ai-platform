@@ -4,7 +4,12 @@ FROM eclipse-temurin:21-jre-jammy@sha256:f04fb34e053148344e83317976114ec3f37e4b8
 
 ARG MODULE_NAME
 ENV PARAMS=""
-ENV JAVA_OPTS=""
+# 容器内存有界：堆上限随 cgroup 自适应（配合 compose mem_limit），OOM 即退出不留僵尸容器。
+# 企业实践参考（默认关闭）：
+#   -XX:+UseZGC                     # 亚毫秒停顿的大堆方案（本规模 G1 已足够）
+#   -XX:SharedArchiveFile=app.jsa   # AppCDS 加速启动 20-40%
+#   -Djdk.httpclient.keepalive.timeout=60  # 长连接保活调优
+ENV JAVA_OPTS="-XX:MaxRAMPercentage=60.0 -XX:InitialRAMPercentage=50.0 -XX:MaxMetaspaceSize=192m -XX:+ExitOnOutOfMemoryError"
 ENV TZ=Asia/Shanghai
 
 RUN ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && echo $TZ > /etc/timezone

@@ -17,7 +17,9 @@ spring:
       mandatory: true
     listener:
       simple:
-        prefetch: 1
+        # 消费者全部幂等（业务键去重），prefetch 提升吞吐；并发 2 起步。
+        prefetch: 16
+        concurrency: 2
         default-requeue-rejected: false
     topic:
       activity_sku_stock_zero: activity_sku_stock_zero

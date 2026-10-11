@@ -238,6 +238,9 @@
                     <artifactId>maven-surefire-plugin</artifactId>
                     <version>3.2.5</version>
                     <configuration>
+                        <!-- 企业实践：测试 JVM 堆同样有界，全量回归时多个 fork 不会无界膨胀。
+                             更进一步可选：-XX:TieredStopAtLevel=1 换更快的上下文启动（牺牲峰值吞吐）。 -->
+                        <argLine>-XX:MaxRAMPercentage=25.0</argLine>
                     </configuration>
                 </plugin>
                 <plugin>

@@ -29,7 +29,8 @@ public class EventPublisher {
         try {
             String messageJson = JsonUtils.toJSONString(eventMessage);
             publishAndConfirm(topic, messageJson, eventMessage.getId());
-            log.info("发送MQ消息 topic:{} message:{}", topic, messageJson);
+            if (log.isDebugEnabled()) log.debug("发送MQ消息 topic:{} message:{}", topic, messageJson);
+            log.info("发送MQ消息 topic:{} payloadLength:{}", topic, messageJson.length());
         } catch (Exception e) {
             log.error("发送MQ消息失败 topic:{} message:{}", topic, JsonUtils.toJSONString(eventMessage), e);
             throw e;
@@ -45,7 +46,8 @@ public class EventPublisher {
     public void publish(String topic, String eventMessageJSON, String messageId){
         try {
             publishAndConfirm(topic, eventMessageJSON, messageId);
-            log.info("发送MQ消息 topic:{} messageId:{} message:{}", topic, messageId, eventMessageJSON);
+            if (log.isDebugEnabled()) log.debug("发送MQ消息 topic:{} messageId:{} message:{}", topic, messageId, eventMessageJSON);
+            log.info("发送MQ消息 topic:{} messageId:{} payloadLength:{}", topic, messageId, eventMessageJSON.length());
         } catch (Exception e) {
             log.error("发送MQ消息失败 topic:{} message:{}", topic, eventMessageJSON, e);
             throw e;
