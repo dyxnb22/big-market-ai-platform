@@ -3,8 +3,6 @@ spring:
   rabbitmq:
     addresses: ${RABBITMQ_HOST:rabbitmq}
     port: ${RABBITMQ_PORT:5672}
-  elasticsearch.datasource:
-    url: jdbc:es://http://${ELASTICSEARCH_HOST:elasticsearch}:${ELASTICSEARCH_PORT:9200}
 
 mini-db-router:
   jdbc:

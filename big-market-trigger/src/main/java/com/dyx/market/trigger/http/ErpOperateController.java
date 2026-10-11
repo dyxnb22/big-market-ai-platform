@@ -1,7 +1,6 @@
 package com.dyx.market.trigger.http;
 
 import com.dyx.market.trigger.api.IErpOperateService;
-import com.dyx.market.trigger.api.dto.ESUserRaffleOrderResponseDTO;
 import com.dyx.market.trigger.api.dto.RaffleActivityStageResponseDTO;
 import com.dyx.market.trigger.api.dto.UpdateStageActivity2ActiveRequestDTO;
 import com.dyx.market.trigger.api.response.Response;
@@ -23,18 +22,6 @@ public class ErpOperateController implements IErpOperateService {
 
     @Resource
     private ErpOperateApplicationService erpOperateApplicationService;
-
-    @Override
-    public Response<List<ESUserRaffleOrderResponseDTO>> queryUserRaffleOrder() {
-        return TriggerApiResponses.ok(erpOperateApplicationService.queryUserRaffleOrderList());
-    }
-
-    @GetMapping("query_user_raffle_order")
-    @Override
-    public Response<List<ESUserRaffleOrderResponseDTO>> queryUserRaffleOrder(
-            @RequestHeader(value = "X-Admin-Token", required = false) String token) {
-        return queryUserRaffleOrder();
-    }
 
     @Override
     public Response<Boolean> updateStageActivity2Active(UpdateStageActivity2ActiveRequestDTO requestDTO) {

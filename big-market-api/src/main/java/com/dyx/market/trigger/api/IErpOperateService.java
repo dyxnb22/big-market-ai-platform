@@ -1,6 +1,5 @@
 package com.dyx.market.trigger.api;
 
-import com.dyx.market.trigger.api.dto.ESUserRaffleOrderResponseDTO;
 import com.dyx.market.trigger.api.dto.RaffleActivityStageResponseDTO;
 import com.dyx.market.trigger.api.dto.UpdateStageActivity2ActiveRequestDTO;
 import com.dyx.market.trigger.api.response.Response;
@@ -14,9 +13,6 @@ import java.util.List;
  */
 public interface IErpOperateService {
 
-    Response<List<ESUserRaffleOrderResponseDTO>> queryUserRaffleOrder();
-
-    Response<List<ESUserRaffleOrderResponseDTO>> queryUserRaffleOrder(String token);
 
     /**
      * 上架活动，上架后驱动装配

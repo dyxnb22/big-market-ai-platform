@@ -2,7 +2,6 @@ package com.dyx.market.trigger.rpc;
 
 import com.dyx.market.domain.auth.service.AdminAccessService;
 import com.dyx.market.trigger.api.IErpOperateService;
-import com.dyx.market.trigger.api.dto.ESUserRaffleOrderResponseDTO;
 import com.dyx.market.trigger.api.dto.RaffleActivityStageResponseDTO;
 import com.dyx.market.trigger.api.dto.UpdateStageActivity2ActiveRequestDTO;
 import com.dyx.market.trigger.api.response.Response;
@@ -28,18 +27,6 @@ public class ErpOperateServiceRPC implements IErpOperateService {
     private ErpOperateApplicationService erpOperateApplicationService;
     @Resource
     private AdminAccessService adminAccessService;
-
-    @Override
-    public Response<List<ESUserRaffleOrderResponseDTO>> queryUserRaffleOrder() {
-        DubboRpcAuthSupport.rejectInternalRpc("queryUserRaffleOrder");
-        return null;
-    }
-
-    @Override
-    public Response<List<ESUserRaffleOrderResponseDTO>> queryUserRaffleOrder(String token) {
-        DubboRpcAuthSupport.requireAdmin(adminAccessService, token);
-        return TriggerApiResponses.ok(erpOperateApplicationService.queryUserRaffleOrderList());
-    }
 
     @Override
     public Response<Boolean> updateStageActivity2Active(UpdateStageActivity2ActiveRequestDTO requestDTO) {

@@ -7,9 +7,6 @@ import com.dyx.market.domain.activity.model.valobj.ActivityStateVO;
 import com.dyx.market.domain.activity.service.IRaffleActivityStageService;
 import com.dyx.market.domain.activity.service.armory.IActivityArmory;
 import com.dyx.market.domain.strategy.service.armory.IStrategyArmory;
-import com.dyx.market.queries.adapter.repository.IESUserRaffleOrderRepository;
-import com.dyx.market.queries.model.valobj.ESUserRaffleOrderVO;
-import com.dyx.market.trigger.api.dto.ESUserRaffleOrderResponseDTO;
 import com.dyx.market.trigger.api.dto.RaffleActivityStageResponseDTO;
 import com.dyx.market.trigger.api.dto.UpdateStageActivity2ActiveRequestDTO;
 import lombok.extern.slf4j.Slf4j;
@@ -30,8 +27,6 @@ public class ErpOperateApplicationService {
     private static final int MAX_RESULT_LIMIT = 100;
 
     @Resource
-    private IESUserRaffleOrderRepository userRaffleOrderRepository;
-    @Resource
     private IRaffleActivityStageService raffleActivityStageService;
     @Resource
     private IActivityArmory activityArmory;
@@ -39,30 +34,6 @@ public class ErpOperateApplicationService {
     private IStrategyArmory strategyArmory;
     @Resource
     private IActivityRepository activityRepository;
-
-    public List<ESUserRaffleOrderResponseDTO> queryUserRaffleOrderList() {
-        log.info("查询运营数据，用户抽奖单列表");
-        List<ESUserRaffleOrderVO> userRaffleOrderVOList = userRaffleOrderRepository.queryESUserRaffleOrderVOList();
-        List<ESUserRaffleOrderResponseDTO> result = new ArrayList<>();
-        for (ESUserRaffleOrderVO vo : userRaffleOrderVOList) {
-            ESUserRaffleOrderResponseDTO dto = new ESUserRaffleOrderResponseDTO();
-            dto.setUserId(vo.getUserId());
-            dto.setActivityId(vo.getActivityId());
-            dto.setActivityName(vo.getActivityName());
-            dto.setStrategyId(vo.getStrategyId());
-            dto.setOrderId(vo.getOrderId());
-            dto.setOrderTime(vo.getOrderTime());
-            dto.setOrderState(vo.getOrderState());
-            dto.setCreateTime(vo.getCreateTime());
-            dto.setUpdateTime(vo.getUpdateTime());
-            result.add(dto);
-            if (result.size() >= MAX_RESULT_LIMIT) {
-                log.info("ERP查询结果超出限制，截取前{}条", MAX_RESULT_LIMIT);
-                break;
-            }
-        }
-        return result;
-    }
 
     @Transactional(rollbackFor = Exception.class)
     public boolean updateStageActivity2Active(UpdateStageActivity2ActiveRequestDTO requestDTO) {

@@ -183,50 +183,6 @@ services:
     networks:
       - my-network
 
-  elasticsearch:
-    image: elasticsearch:7.17.14
-    ports:
-      - '9200:9200'
-      - '9300:9300'
-    container_name: elasticsearch
-    restart: "no"
-    environment:
-      - 'cluster.name=elasticsearch' # 设置集群名称为elasticsearch
-      - 'discovery.type=single-node' # 以单一节点模式启动
-      - "cluster.name=docker-cluster" # 设置名称
-      - 'ES_JAVA_OPTS=-Xms512m -Xmx512m' # 设置使用jvm内存大小
-    networks:
-      - my-network
-    healthcheck:
-      test: ["CMD-SHELL", "curl -sf http://localhost:9200/_cluster/health || exit 1"]
-      interval: 15s
-      timeout: 10s
-      retries: 5
-      start_period: 30s
-
-  kibana:
-    image: kibana:7.17.14
-    container_name: kibana
-    restart: "no"
-    volumes:
-      - /etc/localtime:/etc/localtime
-      - ./kibana/config/kibana.yml:/usr/share/kibana/config/kibana.yml
-    ports:
-      - '5601:5601'
-    links:
-      - elasticsearch:es #可以用es这个域名访问elasticsearch服务
-    environment:
-      - ELASTICSEARCH_URL=http://elasticsearch:9200 #设置访问elasticsearch的地址
-      - 'elasticsearch.hosts=http://es:9200' #设置访问elasticsearch的地址
-      - I18N_LOCALE=zh-CN
-    networks:
-      - my-network
-    depends_on:
-      elasticsearch:
-        condition: service_healthy
-
-  # http://127.0.0.1:9090/xxl-job-admin admin/123456 - 安装后稍等会访问即可
-  # 官方 xuxueli/xxl-job-admin:2.5.0 仅支持 amd64；Apple Silicon 请使用 kuschzzp/xxl-job-aarch64:2.5.0。
   xxl-job-admin:
     image: kuschzzp/xxl-job-aarch64:2.5.0
     container_name: xxl-job-admin

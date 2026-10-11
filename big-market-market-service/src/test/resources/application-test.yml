@@ -14,8 +14,6 @@ spring:
     listener:
       simple:
         auto-startup: false
-  elasticsearch.datasource:
-    url: jdbc:es://http://${ELASTICSEARCH_HOST:127.0.0.1}:${ELASTICSEARCH_PORT:9200}
 
 logging:
   file:
