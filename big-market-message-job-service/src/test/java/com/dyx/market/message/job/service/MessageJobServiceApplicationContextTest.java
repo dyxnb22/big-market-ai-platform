@@ -24,7 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 @ExtendWith(SpringExtension.class)
 @SpringBootTest(classes = MessageJobServiceApplication.class)
 @ActiveProfiles("test")
-public class MessageJobServiceApplicationContextTest {
+public class MessageJobServiceApplicationContextTest extends MessageJobContainerizedContextTestSupport {
 
     static {
         // New remote references use inert direct URLs in this offline bean-wiring test.

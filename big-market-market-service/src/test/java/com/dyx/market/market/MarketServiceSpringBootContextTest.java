@@ -24,7 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
         "spring.main.cloud-platform=none"
 })
 @ActiveProfiles("test")
-public class MarketServiceSpringBootContextTest {
+public class MarketServiceSpringBootContextTest extends MarketContainerizedContextTestSupport {
 
     static {
         // New remote references use inert direct URLs in this offline bean-wiring test.
