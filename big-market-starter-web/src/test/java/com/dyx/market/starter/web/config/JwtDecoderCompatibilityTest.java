@@ -2,11 +2,21 @@ package com.dyx.market.starter.web.config;
 
 import com.dyx.market.domain.auth.service.AuthService;
 import com.dyx.market.domain.auth.util.JwtTokenUtils;
-import io.jsonwebtoken.Jwts;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.oauth2.jwt.JwtException;
 
+import java.time.Instant;
 import java.util.Date;
+
+import com.nimbusds.jose.JWSAlgorithm;
+import com.nimbusds.jose.jwk.JWKSet;
+import com.nimbusds.jose.jwk.KeyUse;
+import com.nimbusds.jose.jwk.OctetSequenceKey;
+import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
+import com.nimbusds.jose.proc.SecurityContext;
+import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
+import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -29,9 +39,15 @@ class JwtDecoderCompatibilityTest {
 
     @Test void expiredSignedTokensAreRejected() {
         String secret = "s".repeat(48);
-        String token = Jwts.builder().subject("account-id")
-                .expiration(new Date(System.currentTimeMillis() - 120_000))
-                .signWith(JwtTokenUtils.buildSigningKey(secret)).compact();
+        javax.crypto.SecretKey key = JwtTokenUtils.buildSigningKey(secret);
+        JwtEncoder encoder = new NimbusJwtEncoder(new ImmutableJWKSet<>(new JWKSet(
+                new OctetSequenceKey.Builder(key).keyUse(KeyUse.SIGNATURE).algorithm(JWSAlgorithm.HS256).build())));
+        var jwsHeader = org.springframework.security.oauth2.jwt.JwsHeader.with(org.springframework.security.oauth2.jose.jws.MacAlgorithm.HS256).build();
+        var claims = org.springframework.security.oauth2.jwt.JwtClaimsSet.builder()
+                .subject("account-id")
+                .expiresAt(Instant.now().minusSeconds(120))
+                .build();
+        String token = encoder.encode(JwtEncoderParameters.from(jwsHeader, claims)).getTokenValue();
         assertThrows(JwtException.class,
                 () -> HttpSecurityAutoConfiguration.jwtDecoder(secret).decode(token));
     }

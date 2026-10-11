@@ -1,20 +1,27 @@
 package com.dyx.market.domain.auth.service;
 
 import com.dyx.market.domain.auth.util.JwtTokenUtils;
-import io.jsonwebtoken.Claims;
-import io.jsonwebtoken.JwtBuilder;
-import io.jsonwebtoken.Jwts;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 
 import javax.crypto.SecretKey;
-import java.util.Date;
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
-import java.util.function.Function;
+import com.nimbusds.jose.JWSAlgorithm;
+import com.nimbusds.jose.jwk.JWKSet;
+import com.nimbusds.jose.jwk.KeyUse;
+import com.nimbusds.jose.jwk.OctetSequenceKey;
+import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
+import com.nimbusds.jose.proc.SecurityContext;
 
 /**
- * 鉴权抽象基类：基于 HS256 的 JWT 签发、解析与校验。
+ * 鉴权抽象基类：基于 HS256 的 JWT 签发、解析与校验（Nimbus 实现，与 starter-web 校验端同栈）。
  * <p>
  * 子类实现 {@link IAuthService} 的业务入口；本类封装 encode/decode 及 jti、过期时间等载荷提取。
  */
@@ -22,9 +29,20 @@ import java.util.function.Function;
 public abstract class AbstractAuthService implements IAuthService {
 
     private final SecretKey signingKey;
+    private final JwtEncoder jwtEncoder;
+    private final NimbusJwtDecoder jwtDecoder;
 
     protected AbstractAuthService(String jwtSecret) {
         this.signingKey = JwtTokenUtils.buildSigningKey(jwtSecret);
+        com.nimbusds.jose.jwk.JWK jwk = new OctetSequenceKey.Builder(this.signingKey)
+                .keyUse(KeyUse.SIGNATURE)
+                .keyID("auth-signing")
+                .algorithm(JWSAlgorithm.HS256)
+                .build();
+        this.jwtEncoder = new NimbusJwtEncoder(new ImmutableJWKSet<>(new JWKSet(jwk)));
+        this.jwtDecoder = NimbusJwtDecoder.withSecretKey(this.signingKey)
+                .macAlgorithm(MacAlgorithm.HS256)
+                .build();
     }
 
     /**
@@ -32,34 +50,29 @@ public abstract class AbstractAuthService implements IAuthService {
      */
     protected String encode(String issuer, long ttlMillis, Map<String, Object> claims) {
         // iss 签发人，ttlMillis 生存时间，claims 为荷载中的扩展非隐私字段
-        // 防御性拷贝：避免 jjwt 内部 put 操作污染调用方持有的 map
+        // 防御性拷贝：避免编码过程污染调用方持有的 map
         Map<String, Object> payload = claims != null ? new HashMap<>(claims) : new HashMap<>();
         long nowMillis = System.currentTimeMillis();
-
-        JwtBuilder builder = Jwts.builder()
-                .claims(payload)
-                .id(UUID.randomUUID().toString())
-                .issuedAt(new Date(nowMillis))
-                .subject(issuer)
-                // jjwt 0.12+ 不再按密钥强度自动选 HS384/512，统一显式 HS256，
-                // 与 starter-web 的 NimbusJwtDecoder（同样固定 HS256）协同。
-                .signWith(signingKey, Jwts.SIG.HS256);
+        org.springframework.security.oauth2.jwt.JwtClaimsSet.Builder claimsSet =
+                org.springframework.security.oauth2.jwt.JwtClaimsSet.builder()
+                        .id(UUID.randomUUID().toString())
+                        .issuedAt(Instant.ofEpochMilli(nowMillis))
+                        .subject(issuer);
+        payload.forEach(claimsSet::claim);
         if (ttlMillis > 0) {
-            builder.expiration(new Date(nowMillis + ttlMillis));
+            claimsSet.expiresAt(Instant.ofEpochMilli(nowMillis + ttlMillis));
         }
-        return builder.compact();
+        org.springframework.security.oauth2.jwt.JwsHeader jwsHeader =
+                org.springframework.security.oauth2.jwt.JwsHeader.with(MacAlgorithm.HS256).build();
+        return jwtEncoder.encode(JwtEncoderParameters.from(jwsHeader, claimsSet.build())).getTokenValue();
     }
 
-    // 解析 jwtToken，得到荷载部分所有键值对（Claim 即 map）
-    protected Claims decode(String jwtToken) {
-        return Jwts.parser()
-                .verifyWith(signingKey)
-                .build()
-                .parseSignedClaims(JwtTokenUtils.extractToken(jwtToken))
-                .getPayload();
+    // 解析 jwtToken，得到荷载部分所有键值对；exp/iat 已由 Nimbus 转为 Instant
+    protected Map<String, Object> decode(String jwtToken) {
+        return jwtDecoder.decode(JwtTokenUtils.extractToken(jwtToken)).getClaims();
     }
 
-    // 判断 jwtToken 是否合法（使用 jjwt 统一实现，替代 auth0）
+    // 判断 jwtToken 是否合法
     protected boolean isVerify(String jwtToken) {
         try {
             decode(jwtToken);
@@ -71,17 +84,19 @@ public abstract class AbstractAuthService implements IAuthService {
     }
 
     protected String extractJtiFromToken(String jwtToken) {
-        return extractClaim(jwtToken, Claims::getId, null);
+        return extractClaimValue(jwtToken, "jti", String.class, null);
     }
 
     protected long extractExpirationFromToken(String jwtToken) {
-        Date exp = extractClaim(jwtToken, Claims::getExpiration, null);
-        return exp != null ? exp.getTime() : 0L;
+        Object exp = extractClaimValue(jwtToken, "exp", Object.class, null);
+        if (exp instanceof Instant instant) return instant.toEpochMilli();
+        if (exp instanceof Number number) return number.longValue();
+        return 0L;
     }
 
-    private <T> T extractClaim(String jwtToken, Function<Claims, T> getter, T fallback) {
+    private <T> T extractClaimValue(String jwtToken, String claim, Class<T> type, T fallback) {
         try {
-            return getter.apply(decode(jwtToken));
+            return type.cast(decode(jwtToken).get(claim));
         } catch (Exception e) {
             log.error("Failed to extract claim from token", e);
             return fallback;

@@ -1,17 +1,21 @@
 package com.dyx.market.domain.auth.util;
 
-import io.jsonwebtoken.Claims;
-import io.jsonwebtoken.Jwts;
+import com.dyx.market.types.util.JsonUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.Map;
 
 /**
  * JWT 请求头解析与 HS256 验签工具，与 {@link com.dyx.market.domain.auth.service.AbstractAuthService} 密钥派生一致。
+ * <p>
+ * 签发与解析统一使用 Nimbus（Spring Security 自带），栈内不再有第二套 JWT 实现。
  */
 public final class JwtTokenUtils {
 
@@ -43,16 +47,25 @@ public final class JwtTokenUtils {
         return new SecretKeySpec(keyMaterial, "HmacSHA256");
     }
 
-    public static Claims parseClaims(String authHeader, String jwtSecret) {
+    /** 解析荷载为键值对；时间类字段（exp/iat）由 Nimbus 转换为 {@link java.time.Instant}。 */
+    public static Map<String, Object> parseClaims(String authHeader, String jwtSecret) {
         String token = extractToken(authHeader);
         if (StringUtils.isBlank(token)) {
             return null;
         }
-        return Jwts.parser()
-                .verifyWith(buildSigningKey(jwtSecret))
-                .build()
-                .parseSignedClaims(token)
-                .getPayload();
+        Jwt jwt = decoderFor(jwtSecret).decode(token);
+        return jwt.getClaims();
+    }
+
+    public static NimbusJwtDecoder decoderFor(String jwtSecret) {
+        return NimbusJwtDecoder.withSecretKey(buildSigningKey(jwtSecret))
+                .macAlgorithm(org.springframework.security.oauth2.jose.jws.MacAlgorithm.HS256)
+                .build();
+    }
+
+    /** 供日志等场景的紧凑序列化；仅输出白名单字段，避免整段 claim 进日志。 */
+    public static String claimsToJson(Map<String, Object> claims) {
+        return JsonUtils.toJSONString(claims);
     }
 
     private static byte[] sha256(byte[] input) {

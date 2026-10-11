@@ -1,10 +1,11 @@
 package com.dyx.market.domain.auth.service;
 
-import io.jsonwebtoken.Claims;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+
+import java.util.Map;
 
 /**
  * JWT 签发与校验；会话须匹配当前账号状态和版本，角色以 Auth 当前记录为准。
@@ -49,13 +50,13 @@ public class AuthService extends AbstractAuthService {
     @Override
     public AuthSession authenticatedSession(String token) {
         try {
-            Claims claims = decode(token);
-            String userId = claims.get("openId", String.class);
-            if (userId == null || userId.isBlank() || claims.getId() == null || claims.getId().isBlank()
-                    || claims.getExpiration() == null) return null;
-            if (tokenRevocationService != null && tokenRevocationService.isRevoked(claims.getId())) return null;
+            Map<String, Object> claims = decode(token);
+            String userId = (String) claims.get("openId");
+            if (userId == null || userId.isBlank() || (claims.get("jti") == null || claims.get("jti").toString().isBlank())
+                    || claims.get("exp") == null) return null;
+            if (tokenRevocationService != null && tokenRevocationService.isRevoked(String.valueOf(claims.get("jti")))) return null;
             if (!sessionCheckEnabled) return new AuthSession(userId, userId, "active", java.util.Set.of(), 0, true);
-            Number version = claims.get("tokenVersion", Number.class);
+            Number version = claims.get("tokenVersion") instanceof Number number ? number : null;
             if (version == null || version.longValue() < 1 || version.doubleValue() != version.longValue()
                     || sessionPolicy == null) return null;
             AuthSession session = sessionPolicy.find(userId).orElse(null);
@@ -66,8 +67,8 @@ public class AuthService extends AbstractAuthService {
 
     @Override
     public String openid(String token) {
-        Claims claims = decode(token);
-        return claims.get("openId").toString();
+        Map<String, Object> claims = decode(token);
+        return String.valueOf(claims.get("openId"));
     }
 
     @Override
