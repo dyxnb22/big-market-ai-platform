@@ -1,6 +1,6 @@
 package com.dyx.market.market.config;
 
-import com.alibaba.fastjson.JSON;
+import com.dyx.market.types.util.JsonUtils;
 import com.dyx.market.domain.auth.service.IAuthService;
 import com.dyx.market.trigger.api.response.Response;
 import com.dyx.market.types.enums.ResponseCode;
@@ -59,7 +59,7 @@ public class TokenAuthInterceptor implements HandlerInterceptor {
     private void writeError(HttpServletResponse response, String code, String info) throws IOException {
         response.setContentType("application/json;charset=UTF-8");
         response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-        response.getWriter().write(JSON.toJSONString(Response.builder()
+        response.getWriter().write(JsonUtils.toJSONString(Response.builder()
                 .code(code)
                 .info(info)
                 .build()));

@@ -1,6 +1,6 @@
 package com.dyx.market.message.job.config;
 
-import com.alibaba.fastjson.JSON;
+import com.dyx.market.types.util.JsonUtils;
 import com.dyx.market.infrastructure.dao.IPendingRemoteWriteTaskDao;
 import com.dyx.market.infrastructure.dao.po.PendingRemoteWriteTask;
 import com.dyx.market.middleware.db.router.strategy.IDBRouterStrategy;
@@ -125,17 +125,17 @@ public class RemoteWriteReconcileJob {
     private boolean isRemoteDone(PendingRemoteWriteTask task) {
         switch (task.getOperation()) {
             case RemoteWriteOperations.CREDIT_CREATE: {
-                CreditTradeRequestDTO dto = JSON.parseObject(task.getPayload(), CreditTradeRequestDTO.class);
+                CreditTradeRequestDTO dto = JsonUtils.parseObject(task.getPayload(), CreditTradeRequestDTO.class);
                 Response<Boolean> resp = accountCreditService.existsCreditOrder(dto.getUserId(), dto.getOutBusinessNo());
                 return resp != null && ResponseCode.SUCCESS.getCode().equals(resp.getCode()) && Boolean.TRUE.equals(resp.getData());
             }
             case RemoteWriteOperations.QUOTA_CREATE: {
-                AccountQuotaCreateOrderRequestDTO dto = JSON.parseObject(task.getPayload(), AccountQuotaCreateOrderRequestDTO.class);
+                AccountQuotaCreateOrderRequestDTO dto = JsonUtils.parseObject(task.getPayload(), AccountQuotaCreateOrderRequestDTO.class);
                 Response<Boolean> resp = accountQuotaService.existsActivityOrder(dto.getUserId(), dto.getOutBusinessNo());
                 return resp != null && ResponseCode.SUCCESS.getCode().equals(resp.getCode()) && Boolean.TRUE.equals(resp.getData());
             }
             case RemoteWriteOperations.QUOTA_UPDATE: {
-                AccountQuotaUpdateOrderRequestDTO dto = JSON.parseObject(task.getPayload(), AccountQuotaUpdateOrderRequestDTO.class);
+                AccountQuotaUpdateOrderRequestDTO dto = JsonUtils.parseObject(task.getPayload(), AccountQuotaUpdateOrderRequestDTO.class);
                 Response<Boolean> resp = accountQuotaService.isActivityOrderCompleted(dto.getUserId(), dto.getOutBusinessNo());
                 return resp != null && ResponseCode.SUCCESS.getCode().equals(resp.getCode()) && Boolean.TRUE.equals(resp.getData());
             }
@@ -152,7 +152,7 @@ public class RemoteWriteReconcileJob {
     private void retryRemoteWrite(PendingRemoteWriteTask task) {
         switch (task.getOperation()) {
             case RemoteWriteOperations.CREDIT_CREATE: {
-                CreditTradeRequestDTO dto = JSON.parseObject(task.getPayload(), CreditTradeRequestDTO.class);
+                CreditTradeRequestDTO dto = JsonUtils.parseObject(task.getPayload(), CreditTradeRequestDTO.class);
                 Response<String> resp = accountCreditService.createOrder(dto);
                 if (resp != null && ResponseCode.INDEX_DUP.getCode().equals(resp.getCode())) {
                     return;
@@ -163,7 +163,7 @@ public class RemoteWriteReconcileJob {
                 return;
             }
             case RemoteWriteOperations.QUOTA_CREATE: {
-                AccountQuotaCreateOrderRequestDTO dto = JSON.parseObject(task.getPayload(), AccountQuotaCreateOrderRequestDTO.class);
+                AccountQuotaCreateOrderRequestDTO dto = JsonUtils.parseObject(task.getPayload(), AccountQuotaCreateOrderRequestDTO.class);
                 Response<UnpaidActivityOrderResponseDTO> resp = accountQuotaService.createOrder(dto);
                 if (resp == null || !ResponseCode.SUCCESS.getCode().equals(resp.getCode())) {
                     throw new IllegalStateException("quota create retry failed");
@@ -171,7 +171,7 @@ public class RemoteWriteReconcileJob {
                 return;
             }
             case RemoteWriteOperations.QUOTA_UPDATE: {
-                AccountQuotaUpdateOrderRequestDTO dto = JSON.parseObject(task.getPayload(), AccountQuotaUpdateOrderRequestDTO.class);
+                AccountQuotaUpdateOrderRequestDTO dto = JsonUtils.parseObject(task.getPayload(), AccountQuotaUpdateOrderRequestDTO.class);
                 Response<Boolean> resp = accountQuotaService.updateOrder(dto);
                 if (resp == null || !ResponseCode.SUCCESS.getCode().equals(resp.getCode())) {
                     throw new IllegalStateException("quota update retry failed");
@@ -179,7 +179,7 @@ public class RemoteWriteReconcileJob {
                 return;
             }
             case RemoteWriteOperations.QUOTA_ROLLBACK: {
-                AccountQuotaRollbackRequestDTO dto = JSON.parseObject(task.getPayload(), AccountQuotaRollbackRequestDTO.class);
+                AccountQuotaRollbackRequestDTO dto = JsonUtils.parseObject(task.getPayload(), AccountQuotaRollbackRequestDTO.class);
                 Response<Boolean> resp = accountQuotaService.rollbackQuota(dto);
                 if (resp == null || !ResponseCode.SUCCESS.getCode().equals(resp.getCode())
                         || !Boolean.TRUE.equals(resp.getData())) {

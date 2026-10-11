@@ -1,6 +1,6 @@
 package com.dyx.market.admin.service.config;
 
-import com.alibaba.fastjson.JSON;
+import com.dyx.market.types.util.JsonUtils;
 import com.dyx.market.domain.auth.service.IAuthService;
 import com.dyx.market.domain.auth.service.AuthSession;
 import com.dyx.market.trigger.api.response.Response;
@@ -57,7 +57,7 @@ public class AdminAuthInterceptor implements HandlerInterceptor {
     private void writeError(HttpServletResponse response, String code, String info) throws IOException {
         response.setContentType("application/json;charset=UTF-8");
         response.setStatus(com.dyx.market.types.web.ResponseHttpStatusMapper.toStatusCode(code));
-        response.getWriter().write(JSON.toJSONString(Response.builder()
+        response.getWriter().write(JsonUtils.toJSONString(Response.builder()
                 .code(code)
                 .info(info)
                 .build()));

@@ -1,6 +1,6 @@
 package com.dyx.market.infrastructure.adapter.port;
 
-import com.alibaba.fastjson.JSON;
+import com.dyx.market.types.util.JsonUtils;
 import com.dyx.market.domain.rebate.adapter.port.IRebateTaskOutboxPort;
 import com.dyx.market.domain.rebate.model.entity.TaskEntity;
 import com.dyx.market.infrastructure.dao.ITaskDao;
@@ -47,7 +47,7 @@ public class LocalRebateTaskOutboxPort implements IRebateTaskOutboxPort {
         task.setTopic(taskEntity.getTopic());
         task.setMessageId(taskEntity.getMessageId());
         if (includePayload) {
-            task.setMessage(JSON.toJSONString(taskEntity.getMessage()));
+            task.setMessage(JsonUtils.toJSONString(taskEntity.getMessage()));
             task.setState(taskEntity.getState().getCode());
         }
         return task;

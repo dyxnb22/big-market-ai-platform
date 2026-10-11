@@ -1,9 +1,9 @@
 package com.dyx.market.trigger.listener;
 
+import com.dyx.market.types.util.JsonUtils;
 import com.dyx.market.domain.activity.service.IRaffleActivitySkuStockService;
 import com.dyx.market.types.event.BaseEvent;
-import com.alibaba.fastjson2.JSON;
-import com.alibaba.fastjson2.TypeReference;
+import com.fasterxml.jackson.core.type.TypeReference;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.amqp.rabbit.annotation.Argument;
 import org.springframework.amqp.rabbit.annotation.Queue;
@@ -36,8 +36,7 @@ public class ActivitySkuStockZeroConsumer {
         try {
             log.info("监听活动sku库存消耗为0消息 topic: {} payloadLength: {}", topic, message.length());
             // 转换对象
-            BaseEvent.EventMessage<Long> eventMessage = JSON.parseObject(message, new TypeReference<BaseEvent.EventMessage<Long>>() {
-            }.getType());
+            BaseEvent.EventMessage<Long> eventMessage = JsonUtils.parseObject(message, new TypeReference<BaseEvent.EventMessage<Long>>() { });
             Long sku = eventMessage.getData();
             // 更新库存
             skuStock.clearActivitySkuStock(sku);

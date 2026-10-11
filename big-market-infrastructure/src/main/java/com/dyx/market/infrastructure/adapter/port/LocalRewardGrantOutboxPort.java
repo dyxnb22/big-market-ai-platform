@@ -1,6 +1,6 @@
 package com.dyx.market.infrastructure.adapter.port;
 
-import com.alibaba.fastjson.JSON;
+import com.dyx.market.types.util.JsonUtils;
 import com.dyx.market.domain.reward.model.RewardGrantMessage;
 import com.dyx.market.domain.reward.port.IRewardGrantOutboxPort;
 import com.dyx.market.infrastructure.dao.ITaskDao;
@@ -28,7 +28,7 @@ public class LocalRewardGrantOutboxPort implements IRewardGrantOutboxPort {
         task.setUserId(message.getUserId());
         task.setTopic(RewardGrantMessage.TOPIC);
         task.setMessageId(messageId);
-        task.setMessage(JSON.toJSONString(event));
+        task.setMessage(JsonUtils.toJSONString(event));
         task.setState("create");
         taskDao.insert(task);
     }

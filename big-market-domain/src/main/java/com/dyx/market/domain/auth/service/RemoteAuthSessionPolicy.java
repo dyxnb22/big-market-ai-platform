@@ -1,7 +1,7 @@
 package com.dyx.market.domain.auth.service;
 
-import com.alibaba.fastjson.JSON;
-import com.alibaba.fastjson.JSONObject;
+import com.dyx.market.types.util.JsonUtils;
+import com.fasterxml.jackson.databind.JsonNode;
 import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -14,6 +14,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Optional;
 
 /** No positive cache: disable/re-enable and permission changes invalidate existing tokens immediately. */
@@ -44,14 +45,15 @@ public class RemoteAuthSessionPolicy implements AuthSessionPolicy, InitializingB
                     .header("X-Auth-Internal-Token", internalToken).GET().build();
             HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
             if (response.statusCode() != 200 || response.body().length() > 16384) return Optional.empty();
-            JSONObject envelope = JSON.parseObject(response.body());
-            if (!"0000".equals(envelope.getString("code"))) return Optional.empty();
-            JSONObject data = envelope.getJSONObject("data");
-            if (data == null || !userId.equals(data.getString("userId")) || data.getLong("sessionVersion") == null) return Optional.empty();
-            var roles = data.getJSONArray("roles");
-            return Optional.of(new AuthSession(data.getString("userId"), data.getString("loginName"),
-                    data.getString("status"), roles == null ? java.util.Set.of() : new HashSet<>(roles.toJavaList(String.class)),
-                    data.getLongValue("sessionVersion"), Boolean.TRUE.equals(data.getBoolean("initialized"))));
+            JsonNode envelope = JsonUtils.parseTree(response.body());
+            if (envelope == null || !"0000".equals(JsonUtils.text(envelope, "code"))) return Optional.empty();
+            JsonNode data = envelope.path("data");
+            if (!data.isObject() || !userId.equals(JsonUtils.text(data, "userId"))
+                    || JsonUtils.longValue(data, "sessionVersion") == null) return Optional.empty();
+            List<String> roles = JsonUtils.stringList(data, "roles");
+            return Optional.of(new AuthSession(JsonUtils.text(data, "userId"), JsonUtils.text(data, "loginName"),
+                    JsonUtils.text(data, "status"), roles.isEmpty() ? java.util.Set.of() : new HashSet<>(roles),
+                    JsonUtils.longOrZero(data, "sessionVersion"), Boolean.TRUE.equals(JsonUtils.boolValue(data, "initialized"))));
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt(); return Optional.empty();
         } catch (Exception e) { return Optional.empty(); }

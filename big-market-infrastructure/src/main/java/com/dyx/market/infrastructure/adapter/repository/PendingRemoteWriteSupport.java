@@ -1,6 +1,6 @@
 package com.dyx.market.infrastructure.adapter.repository;
 
-import com.alibaba.fastjson.JSON;
+import com.dyx.market.types.util.JsonUtils;
 import com.dyx.market.domain.activity.adapter.port.IPendingRemoteWritePort;
 import com.dyx.market.infrastructure.dao.IPendingRemoteWriteTaskDao;
 import com.dyx.market.infrastructure.dao.po.PendingRemoteWriteTask;
@@ -55,7 +55,7 @@ public class PendingRemoteWriteSupport implements IPendingRemoteWritePort {
             pendingRemoteWriteTaskDao.insert(PendingRemoteWriteTask.builder()
                     .outBusinessNo(outBusinessNo)
                     .operation(operation)
-                    .payload(JSON.toJSONString(payload))
+                    .payload(JsonUtils.toJSONString(payload))
                     .state("pending")
                     .retryCount(0)
                     .build());

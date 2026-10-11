@@ -1,13 +1,13 @@
 package com.dyx.market.trigger.listener;
 
+import com.dyx.market.types.util.JsonUtils;
 import com.dyx.market.domain.activity.model.entity.DeliveryOrderEntity;
 import com.dyx.market.domain.credit.event.CreditAdjustSuccessMessageEvent;
 import com.dyx.market.trigger.adapter.IAccountQuotaWriteAdapter;
 import com.dyx.market.types.enums.ResponseCode;
 import com.dyx.market.types.event.BaseEvent;
 import com.dyx.market.types.exception.AppException;
-import com.alibaba.fastjson2.JSON;
-import com.alibaba.fastjson2.TypeReference;
+import com.fasterxml.jackson.core.type.TypeReference;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.amqp.rabbit.annotation.Argument;
 import org.springframework.amqp.rabbit.annotation.Queue;
@@ -38,8 +38,7 @@ public class CreditAdjustSuccessConsumer {
     public void listener(String message) {
         try {
             log.info("监听积分账户调整成功消息，进行交易商品发货 topic: {} payloadLength: {}", topic, message.length());
-            BaseEvent.EventMessage<CreditAdjustSuccessMessageEvent.CreditAdjustSuccessMessage> eventMessage = JSON.parseObject(message, new TypeReference<BaseEvent.EventMessage<CreditAdjustSuccessMessageEvent.CreditAdjustSuccessMessage>>() {
-            }.getType());
+            BaseEvent.EventMessage<CreditAdjustSuccessMessageEvent.CreditAdjustSuccessMessage> eventMessage = JsonUtils.parseObject(message, new TypeReference<BaseEvent.EventMessage<CreditAdjustSuccessMessageEvent.CreditAdjustSuccessMessage>>() { });
             CreditAdjustSuccessMessageEvent.CreditAdjustSuccessMessage creditAdjustSuccessMessage = eventMessage.getData();
 
             // 积分发货

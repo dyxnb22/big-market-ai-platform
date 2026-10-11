@@ -1,6 +1,6 @@
 package com.dyx.market.auth.key;
 
-import com.alibaba.fastjson.JSON;
+import com.dyx.market.types.util.JsonUtils;
 import com.dyx.market.auth.user.AuthUserRepository;
 import com.dyx.market.domain.auth.service.AuthSession;
 import com.dyx.market.trigger.api.dto.ApiKeyPolicyDTO;
@@ -35,8 +35,8 @@ public class ApiKeyApplicationService {
     private static final RowMapper<ApiKeyPolicyDTO> KEY = (rs,n) -> ApiKeyPolicyDTO.builder()
             .keyId(rs.getString("key_id")).userId(rs.getString("user_id")).prefix(rs.getString("prefix"))
             .label(rs.getString("label")).state(rs.getString("state")).version(rs.getLong("version"))
-            .expiresAt(rs.getLong("expires_at")).permissions(new HashSet<>(JSON.parseArray(rs.getString("permissions"),String.class)))
-            .models(new HashSet<>(JSON.parseArray(rs.getString("models"),String.class)))
+            .expiresAt(rs.getLong("expires_at")).permissions(new HashSet<>(JsonUtils.parseArray(rs.getString("permissions"),String.class)))
+            .models(new HashSet<>(JsonUtils.parseArray(rs.getString("models"),String.class)))
             .singleLimit(rs.getBigDecimal("single_limit")).dailyLimit(rs.getBigDecimal("daily_limit"))
             .totalLimit(rs.getBigDecimal("total_limit")).build();
     private final JdbcTemplate jdbc;
@@ -61,7 +61,7 @@ public class ApiKeyApplicationService {
             if(single.signum()==0 || single.compareTo(daily)>0 || daily.compareTo(total)>0)
                 throw AssetCommands.invalid("单次、站点日和累计上限须依次递增且大于零");
         } catch(AppException e) {throw new AppException("KEY_NOT_ACCEPTED",e.getInfo());}
-        String inputHash=digest(JSON.toJSONString(java.util.List.of(actor.userId(),request.label().trim(),
+        String inputHash=digest(JsonUtils.toJSONString(java.util.List.of(actor.userId(),request.label().trim(),
             request.permissions().stream().sorted().toList(),request.models().stream().sorted().toList(),single.toPlainString(),daily.toPlainString(),total.toPlainString(),request.expiresAt())));
         byte[] bytes=new byte[32]; random.nextBytes(bytes);
         String plaintext="bmk_"+Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
@@ -85,7 +85,7 @@ public class ApiKeyApplicationService {
                       single_limit,daily_limit,total_limit,expires_at,state,version)
                     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'ACTIVE',1)
                     """,id,actor.userId(),request.requestId(),inputHash,digest(plaintext),plaintext.substring(0,12),request.label().trim(),
-                    JSON.toJSONString(request.permissions().stream().sorted().toList()),JSON.toJSONString(request.models().stream().sorted().toList()),
+                    JsonUtils.toJSONString(request.permissions().stream().sorted().toList()),JsonUtils.toJSONString(request.models().stream().sorted().toList()),
                     single,daily,total,request.expiresAt());
             return new Created(plaintext,find(actor.userId(),id));
         });

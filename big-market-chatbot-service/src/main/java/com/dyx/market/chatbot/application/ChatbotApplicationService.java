@@ -1,10 +1,10 @@
 package com.dyx.market.chatbot.application;
 
+import com.dyx.market.types.util.JsonUtils;
 import com.dyx.market.chatbot.client.MarketCreditGatewayClient;
 import com.dyx.market.chatbot.billing.ChatInvocation;
 import com.dyx.market.chatbot.billing.ChatInvocationRepository;
 import com.dyx.market.chatbot.support.ChatTokenUserSupport;
-import com.alibaba.fastjson.JSON;
 import com.dyx.market.infrastructure.adapter.repository.ChatCreditSessionSupport;
 import com.dyx.market.infrastructure.adapter.repository.ChatRequestIdempotencySupport;
 import com.dyx.market.management.config.PlatformConfigService;
@@ -221,7 +221,7 @@ public class ChatbotApplicationService {
                     .invocationId(UUID.randomUUID().toString().replace("-", ""))
                     .userId(userId).requestId(requestId).requestHash(requestHash(request))
                     .provider(provider).model(model).baseUrl(baseUrl)
-                    .priceVersion(digest(JSON.toJSONString(Arrays.asList(provider, model, baseUrl, currentCost))))
+                    .priceVersion(digest(JsonUtils.toJSONString(Arrays.asList(provider, model, baseUrl, currentCost))))
                     .quotedCredit(BigDecimal.valueOf(currentCost)).build());
         }
         validateRequestHash(invocation, request);
@@ -325,7 +325,7 @@ public class ChatbotApplicationService {
                 .invocationState(ChatInvocation.SUCCEEDED).build();
         // 写结果失败时保持 CALLING 等待核验，不能把持久化异常当作模型失败而退款。
         if (!chatInvocationRepository.complete(invocation, ChatInvocation.CALLING, ChatInvocation.SUCCEEDED,
-                JSON.toJSONString(response), null, null)) {
+                JsonUtils.toJSONString(response), null, null)) {
             throw pendingInvocation();
         }
         return response;
@@ -338,7 +338,7 @@ public class ChatbotApplicationService {
                 .requestId(invocation.getRequestId()).invocationId(invocation.getInvocationId())
                 .invocationState(cached.isSuccess() ? ChatInvocation.SUCCEEDED : ChatInvocation.FAILED).build();
         chatInvocationRepository.importLegacy(invocation, invocation.getState(), response.getInvocationState(),
-                cached.getCreditDeducted(), JSON.toJSONString(response), cached.getErrorCode(), cached.getErrorMessage());
+                cached.getCreditDeducted(), JsonUtils.toJSONString(response), cached.getErrorCode(), cached.getErrorMessage());
     }
 
     private ChatbotAskResponseDTO replayInvocation(ChatInvocation invocation) {
@@ -346,7 +346,7 @@ public class ChatbotApplicationService {
             if (StringUtils.isBlank(invocation.getResponseJson())) {
                 throw new AppException(ResponseCode.UN_ERROR.getCode(), "结果已过保留期，请查看原账单");
             }
-            return JSON.parseObject(invocation.getResponseJson(), ChatbotAskResponseDTO.class);
+            return JsonUtils.parseObject(invocation.getResponseJson(), ChatbotAskResponseDTO.class);
         }
         if (invocation != null && invocation.isTerminal()) {
             throw new AppException(StringUtils.defaultIfBlank(invocation.getErrorCode(), ResponseCode.UN_ERROR.getCode()),
@@ -382,7 +382,7 @@ public class ChatbotApplicationService {
     }
 
     private static String requestHash(ChatbotAskRequestDTO request) {
-        return digest(JSON.toJSONString(Arrays.asList(request.getMessage(), request.getActivityId())));
+        return digest(JsonUtils.toJSONString(Arrays.asList(request.getMessage(), request.getActivityId())));
     }
 
     private static String digest(String value) {

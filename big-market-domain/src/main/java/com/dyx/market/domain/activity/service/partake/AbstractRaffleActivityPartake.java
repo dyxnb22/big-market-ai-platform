@@ -1,5 +1,6 @@
 package com.dyx.market.domain.activity.service.partake;
 
+import com.dyx.market.types.util.JsonUtils;
 import com.dyx.market.domain.activity.model.aggregate.CreatePartakeOrderAggregate;
 import com.dyx.market.domain.activity.model.entity.ActivityEntity;
 import com.dyx.market.domain.activity.model.entity.PartakeRaffleActivityEntity;
@@ -9,7 +10,6 @@ import com.dyx.market.domain.activity.adapter.repository.IActivityRepository;
 import com.dyx.market.domain.activity.service.IRaffleActivityPartakeService;
 import com.dyx.market.types.enums.ResponseCode;
 import com.dyx.market.types.exception.AppException;
-import com.alibaba.fastjson.JSON;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.Date;
@@ -72,7 +72,7 @@ public abstract class AbstractRaffleActivityPartake implements IRaffleActivityPa
         // 2. 查询未被使用的活动参与订单记录
         UserRaffleOrderEntity userRaffleOrderEntity = activityRepository.queryNoUsedRaffleOrder(partakeRaffleActivityEntity);
         if (null != userRaffleOrderEntity) {
-            log.info("创建参与活动订单存在 userId:{} activityId:{} userRaffleOrderEntity:{}", userId, activityId, JSON.toJSONString(userRaffleOrderEntity));
+            log.info("创建参与活动订单存在 userId:{} activityId:{} userRaffleOrderEntity:{}", userId, activityId, JsonUtils.toJSONString(userRaffleOrderEntity));
             return userRaffleOrderEntity;
         }
 

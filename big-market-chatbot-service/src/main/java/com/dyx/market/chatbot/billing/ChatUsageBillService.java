@@ -1,10 +1,10 @@
 package com.dyx.market.chatbot.billing;
 
+import com.dyx.market.types.util.JsonUtils;
 import com.dyx.market.chatbot.support.ChatTokenUserSupport;
 import com.dyx.market.trigger.api.dto.ChatUsageBillPageResponseDTO;
 import com.dyx.market.trigger.api.dto.ChatUsageBillResponseDTO;
 import com.dyx.market.trigger.api.dto.ChatbotAskResponseDTO;
-import com.alibaba.fastjson.JSON;
 import com.dyx.market.types.enums.ResponseCode;
 import com.dyx.market.types.exception.AppException;
 import org.apache.commons.lang3.StringUtils;
@@ -66,7 +66,7 @@ public class ChatUsageBillService {
         if (StringUtils.isBlank(invocation.getResponseJson())) {
             throw new AppException(ResponseCode.UN_ERROR.getCode(), "结果已过保留期，原账单仍保留");
         }
-        return JSON.parseObject(invocation.getResponseJson(), ChatbotAskResponseDTO.class);
+        return JsonUtils.parseObject(invocation.getResponseJson(), ChatbotAskResponseDTO.class);
     }
 
     private ChatUsageBillResponseDTO requireBill(ChatInvocation invocation) {

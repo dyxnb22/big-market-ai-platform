@@ -1,6 +1,6 @@
 package com.dyx.market.infrastructure.adapter.repository;
 
-import com.alibaba.fastjson.JSON;
+import com.dyx.market.types.util.JsonUtils;
 import com.dyx.market.infrastructure.redis.IRedisService;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -32,7 +32,7 @@ public class ChatRequestIdempotencySupport {
         if (StringUtils.isBlank(raw)) {
             return null;
         }
-        CachedChatResponse cached = JSON.parseObject(raw, CachedChatResponse.class);
+        CachedChatResponse cached = JsonUtils.parseObject(raw, CachedChatResponse.class);
         if (cached != null && "completed".equals(cached.getStatus())) {
             return cached;
         }
@@ -51,7 +51,7 @@ public class ChatRequestIdempotencySupport {
         if (StringUtils.isBlank(userId) || StringUtils.isBlank(requestId)) {
             return false;
         }
-        String processingJson = JSON.toJSONString(CachedChatResponse.builder().status("processing").build());
+        String processingJson = JsonUtils.toJSONString(CachedChatResponse.builder().status("processing").build());
         return Boolean.TRUE.equals(redisService.setValueIfAbsent(
                 key(userId, requestId), processingJson, TTL_MILLIS, TimeUnit.MILLISECONDS));
     }
@@ -61,7 +61,7 @@ public class ChatRequestIdempotencySupport {
             return;
         }
         response.setStatus("completed");
-        redisService.setValue(key(userId, requestId), JSON.toJSONString(response), TTL_MILLIS);
+        redisService.setValue(key(userId, requestId), JsonUtils.toJSONString(response), TTL_MILLIS);
     }
 
     /**
@@ -76,7 +76,7 @@ public class ChatRequestIdempotencySupport {
         if (StringUtils.isBlank(raw)) {
             return;
         }
-        CachedChatResponse cached = JSON.parseObject(raw, CachedChatResponse.class);
+        CachedChatResponse cached = JsonUtils.parseObject(raw, CachedChatResponse.class);
         if (cached != null && "processing".equals(cached.getStatus())) {
             redisService.remove(redisKey);
         }

@@ -1,6 +1,6 @@
 package com.dyx.market.trigger.application;
 
-import com.alibaba.fastjson.JSON;
+import com.dyx.market.types.util.JsonUtils;
 import com.dyx.market.domain.activity.adapter.repository.IActivityRepository;
 import com.dyx.market.domain.activity.model.entity.RaffleActivityStageEntity;
 import com.dyx.market.domain.activity.model.valobj.ActivityStateVO;
@@ -107,7 +107,7 @@ public class ErpOperateApplicationService {
                     .state(stage.getState())
                     .build());
         }
-        log.info("查询上架活动数据 {}", JSON.toJSONString(result));
+        log.info("查询上架活动数据 {}", JsonUtils.toJSONString(result));
         return result;
     }
 }

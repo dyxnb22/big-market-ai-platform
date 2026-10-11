@@ -1,7 +1,7 @@
 package com.dyx.market.message.job.config;
 
-import com.alibaba.fastjson.JSON;
-import com.alibaba.fastjson.JSONObject;
+import com.dyx.market.types.util.JsonUtils;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.dyx.market.infrastructure.dao.IMqDeadLetterDao;
 import com.dyx.market.infrastructure.dao.po.MqDeadLetter;
 import com.dyx.market.domain.reward.model.TaskProgressEvent;
@@ -235,34 +235,34 @@ public class RabbitMQDlqConfig {
 
     static String resolveBusinessMessageId(String queue, String payload) {
         try {
-            JSONObject json = JSON.parseObject(payload);
-            if (json != null) {
-                if (json.containsKey("outBusinessNo")) {
-                    return queue + ":" + json.getString("outBusinessNo");
+            JsonNode json = JsonUtils.parseTree(payload);
+            if (json != null && json.isObject()) {
+                if (json.has("outBusinessNo")) {
+                    return queue + ":" + JsonUtils.text(json, "outBusinessNo");
                 }
-                if (json.containsKey("orderId")) {
-                    return queue + ":" + json.getString("orderId");
+                if (json.has("orderId")) {
+                    return queue + ":" + JsonUtils.text(json, "orderId");
                 }
-                if (json.containsKey("data")) {
-                    JSONObject data = json.getJSONObject("data");
-                    if (QUEUE_TASK_PROGRESS.equals(queue) && data != null
-                            && StringUtils.isNotBlank(data.getString("userId"))
-                            && StringUtils.isNotBlank(data.getString("eventType"))
-                            && StringUtils.isNotBlank(data.getString("orderId"))) {
-                        String user = data.getString("userId");
-                        String key = user.length() + ":" + user + ":" + data.getString("eventType") + ":" + data.getString("orderId");
+                if (json.has("data")) {
+                    JsonNode data = json.path("data");
+                    if (QUEUE_TASK_PROGRESS.equals(queue) && data.isObject()
+                            && StringUtils.isNotBlank(JsonUtils.text(data, "userId"))
+                            && StringUtils.isNotBlank(JsonUtils.text(data, "eventType"))
+                            && StringUtils.isNotBlank(JsonUtils.text(data, "orderId"))) {
+                        String user = JsonUtils.text(data, "userId");
+                        String key = user.length() + ":" + user + ":" + JsonUtils.text(data, "eventType") + ":" + JsonUtils.text(data, "orderId");
                         return queue + ":" + HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
                                 .digest(key.getBytes(StandardCharsets.UTF_8)));
                     }
-                    if (QUEUE_REWARD_GRANT.equals(queue) && data != null
-                            && StringUtils.isNotBlank(data.getString("operationId"))) {
-                        return queue + ":" + data.getString("operationId");
+                    if (QUEUE_REWARD_GRANT.equals(queue) && data.isObject()
+                            && StringUtils.isNotBlank(JsonUtils.text(data, "operationId"))) {
+                        return queue + ":" + JsonUtils.text(data, "operationId");
                     }
-                    if (data != null && data.containsKey("outBusinessNo")) {
-                        return queue + ":" + data.getString("outBusinessNo");
+                    if (data.isObject() && data.has("outBusinessNo")) {
+                        return queue + ":" + JsonUtils.text(data, "outBusinessNo");
                     }
-                    if (data != null && data.containsKey("orderId")) {
-                        return queue + ":" + data.getString("orderId");
+                    if (data.isObject() && data.has("orderId")) {
+                        return queue + ":" + JsonUtils.text(data, "orderId");
                     }
                 }
             }
@@ -274,17 +274,17 @@ public class RabbitMQDlqConfig {
 
     static String resolveUserId(String payload) {
         try {
-            JSONObject json = JSON.parseObject(payload);
-            if (json == null) {
+            JsonNode json = JsonUtils.parseTree(payload);
+            if (json == null || !json.isObject()) {
                 return null;
             }
-            if (json.containsKey("userId")) {
-                return json.getString("userId");
+            if (json.has("userId")) {
+                return JsonUtils.text(json, "userId");
             }
-            if (json.containsKey("data")) {
-                JSONObject data = json.getJSONObject("data");
-                if (data != null && data.containsKey("userId")) {
-                    return data.getString("userId");
+            if (json.has("data")) {
+                JsonNode data = json.path("data");
+                if (data.isObject() && data.has("userId")) {
+                    return JsonUtils.text(data, "userId");
                 }
             }
         } catch (Exception ignored) {

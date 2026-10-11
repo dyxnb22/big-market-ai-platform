@@ -1,11 +1,11 @@
 package com.dyx.market.trigger.listener;
 
+import com.dyx.market.types.util.JsonUtils;
 import com.dyx.market.domain.rebate.event.SendRebateMessageEvent;
 import com.dyx.market.trigger.application.RebateMessageApplicationService;
 import com.dyx.market.types.event.BaseEvent;
 import com.dyx.market.types.exception.AppException;
-import com.alibaba.fastjson2.JSON;
-import com.alibaba.fastjson2.TypeReference;
+import com.fasterxml.jackson.core.type.TypeReference;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.amqp.rabbit.annotation.Argument;
 import org.springframework.amqp.rabbit.annotation.Queue;
@@ -34,9 +34,8 @@ public class RebateMessageConsumer {
     public void listener(String message) {
         try {
             log.info("监听用户行为返利消息 topic: {} payloadLength: {}", topic, message.length());
-            BaseEvent.EventMessage<SendRebateMessageEvent.RebateMessage> eventMessage = JSON.parseObject(message,
-                    new TypeReference<BaseEvent.EventMessage<SendRebateMessageEvent.RebateMessage>>() {
-                    }.getType());
+            BaseEvent.EventMessage<SendRebateMessageEvent.RebateMessage> eventMessage = JsonUtils.parseObject(message,
+                    new TypeReference<BaseEvent.EventMessage<SendRebateMessageEvent.RebateMessage>>() { });
             rebateMessageApplicationService.processRebateMessage(eventMessage.getData());
         } catch (AppException e) {
             if (rebateMessageApplicationService.isBenignConsumerError(e)) {

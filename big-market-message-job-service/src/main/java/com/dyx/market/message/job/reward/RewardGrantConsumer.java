@@ -1,7 +1,7 @@
 package com.dyx.market.message.job.reward;
 
-import com.alibaba.fastjson2.JSON;
-import com.alibaba.fastjson2.TypeReference;
+import com.dyx.market.types.util.JsonUtils;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.dyx.market.domain.reward.model.RewardGrantMessage;
 import com.dyx.market.trigger.api.IAccountRewardGrantService;
 import com.dyx.market.trigger.api.IMarketRewardFulfillmentService;
@@ -27,8 +27,8 @@ public class RewardGrantConsumer {
     @RabbitListener(queuesToDeclare = @Queue(value = RewardGrantMessage.TOPIC, durable = "true",
             arguments = @Argument(name = "x-dead-letter-exchange", value = "dlx")))
     public void consume(String payload) {
-        BaseEvent.EventMessage<RewardGrantMessage> event = JSON.parseObject(payload,
-                new TypeReference<BaseEvent.EventMessage<RewardGrantMessage>>() {}.getType());
+        BaseEvent.EventMessage<RewardGrantMessage> event = JsonUtils.parseObject(payload,
+                new TypeReference<BaseEvent.EventMessage<RewardGrantMessage>>() { });
         RewardGrantMessage message = event == null ? null : event.getData();
         if (message == null || message.getUserId() == null || message.getUserId().isBlank()
                 || message.getClaimId() == null || !message.getClaimId().matches("[a-f0-9]{32}")

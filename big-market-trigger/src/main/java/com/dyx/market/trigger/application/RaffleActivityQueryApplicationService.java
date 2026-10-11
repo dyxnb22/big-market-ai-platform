@@ -1,6 +1,6 @@
 package com.dyx.market.trigger.application;
 
-import com.alibaba.fastjson.JSON;
+import com.dyx.market.types.util.JsonUtils;
 import com.dyx.market.domain.activity.model.entity.ActivityAccountEntity;
 import com.dyx.market.domain.activity.model.entity.SkuProductEntity;
 import com.dyx.market.domain.activity.service.IRaffleActivitySkuProductService;
@@ -56,7 +56,7 @@ public class RaffleActivityQueryApplicationService {
                 .monthCountSurplus(activityAccountEntity.getMonthCountSurplus())
                 .build();
         log.info("查询用户活动账户完成 userId:{} activityId:{} dto:{}",
-                request.getUserId(), request.getActivityId(), JSON.toJSONString(dto));
+                request.getUserId(), request.getActivityId(), JsonUtils.toJSONString(dto));
         return dto;
     }
 

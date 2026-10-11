@@ -1,6 +1,6 @@
 package com.dyx.market.trigger.application;
 
-import com.alibaba.fastjson.JSON;
+import com.dyx.market.types.util.JsonUtils;
 import com.dyx.market.domain.rebate.model.entity.BehaviorEntity;
 import com.dyx.market.domain.rebate.model.valobj.BehaviorTypeVO;
 import com.dyx.market.trigger.adapter.IAccountReadAdapter;
@@ -68,7 +68,7 @@ public class CalendarSignApplicationService {
             if (orderIds == null || orderIds.isEmpty()) {
                 throw new AppException(ResponseCode.UN_ERROR.getCode(), "签到返利未生成任何有效权益");
             }
-            log.info("日历签到返利完成 userId:{} orderIds: {}", userId, JSON.toJSONString(orderIds));
+            log.info("日历签到返利完成 userId:{} orderIds: {}", userId, JsonUtils.toJSONString(orderIds));
             return SignInResponseDTO.builder()
                     .signedToday(true)
                     .rewardCredit(rewardCredit)

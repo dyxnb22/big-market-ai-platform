@@ -1,7 +1,7 @@
 package com.dyx.market.infrastructure.event;
 
+import com.dyx.market.types.util.JsonUtils;
 import com.dyx.market.types.event.BaseEvent;
-import com.alibaba.fastjson.JSON;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.amqp.rabbit.connection.CorrelationData;
@@ -27,11 +27,11 @@ public class EventPublisher {
     /** 序列化领域事件并等待 RabbitMQ publisher confirm 后返回。 */
     public void publish(String topic, BaseEvent.EventMessage<?> eventMessage) {
         try {
-            String messageJson = JSON.toJSONString(eventMessage);
+            String messageJson = JsonUtils.toJSONString(eventMessage);
             publishAndConfirm(topic, messageJson, eventMessage.getId());
             log.info("发送MQ消息 topic:{} message:{}", topic, messageJson);
         } catch (Exception e) {
-            log.error("发送MQ消息失败 topic:{} message:{}", topic, JSON.toJSONString(eventMessage), e);
+            log.error("发送MQ消息失败 topic:{} message:{}", topic, JsonUtils.toJSONString(eventMessage), e);
             throw e;
         }
     }

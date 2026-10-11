@@ -1,13 +1,13 @@
 package com.dyx.market.trigger.listener;
 
+import com.dyx.market.types.util.JsonUtils;
 import com.dyx.market.domain.award.adapter.event.SendAwardMessageEvent;
 import com.dyx.market.domain.award.model.entity.DistributeAwardEntity;
 import com.dyx.market.trigger.adapter.IAwardDispatchAdapter;
 import com.dyx.market.types.enums.ResponseCode;
 import com.dyx.market.types.event.BaseEvent;
 import com.dyx.market.types.exception.AppException;
-import com.alibaba.fastjson2.JSON;
-import com.alibaba.fastjson2.TypeReference;
+import com.fasterxml.jackson.core.type.TypeReference;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.amqp.rabbit.annotation.Argument;
 import org.springframework.amqp.rabbit.annotation.Queue;
@@ -44,8 +44,7 @@ public class SendAwardConsumer {
     public void listener(String message) {
         try {
             log.info("监听用户奖品发送消息，发奖开始 topic: {} payloadLength: {}", topic, message.length());
-            BaseEvent.EventMessage<SendAwardMessageEvent.SendAwardMessage> eventMessage = JSON.parseObject(message, new TypeReference<BaseEvent.EventMessage<SendAwardMessageEvent.SendAwardMessage>>() {
-            }.getType());
+            BaseEvent.EventMessage<SendAwardMessageEvent.SendAwardMessage> eventMessage = JsonUtils.parseObject(message, new TypeReference<BaseEvent.EventMessage<SendAwardMessageEvent.SendAwardMessage>>() { });
             SendAwardMessageEvent.SendAwardMessage sendAwardMessage = eventMessage.getData();
 
             // 发放奖品

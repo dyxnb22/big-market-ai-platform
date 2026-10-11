@@ -1,6 +1,6 @@
 package com.dyx.market.infrastructure.adapter.port;
 
-import com.alibaba.fastjson.JSON;
+import com.dyx.market.types.util.JsonUtils;
 import com.dyx.market.domain.award.model.entity.UserAwardRecordEntity;
 import com.dyx.market.domain.reward.model.TaskProgressEvent;
 import com.dyx.market.domain.reward.port.ITaskProgressOutboxPort;
@@ -71,7 +71,7 @@ public class LocalTaskProgressOutboxPort implements ITaskProgressOutboxPort, Ini
                 .orderId(award.getOrderId()).activityId(award.getActivityId())
                 .occurredAt(facts.get(0).occurredAt())
                 .resultVersion(TaskProgressEvent.RESULT_VERSION).build();
-        String payload = JSON.toJSONString(BaseEvent.EventMessage.<TaskProgressEvent>builder()
+        String payload = JsonUtils.toJSONString(BaseEvent.EventMessage.<TaskProgressEvent>builder()
                 .id(id).timestamp(new Date()).data(data).build());
         if (payload.length() > 512) throw new IllegalArgumentException("Task progress envelope exceeds Outbox capacity");
         Task task = new Task();

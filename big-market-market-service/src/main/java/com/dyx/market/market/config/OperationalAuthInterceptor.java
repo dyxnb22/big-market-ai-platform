@@ -1,6 +1,6 @@
 package com.dyx.market.market.config;
 
-import com.alibaba.fastjson.JSON;
+import com.dyx.market.types.util.JsonUtils;
 import com.dyx.market.domain.auth.service.AdminAccessService;
 import com.dyx.market.types.common.OperationalAuthConstants;
 import com.dyx.market.trigger.api.response.Response;
@@ -41,7 +41,7 @@ public class OperationalAuthInterceptor implements HandlerInterceptor {
         String code = ResponseCode.APP_TOKEN_ERROR.getCode();
         response.setContentType("application/json;charset=UTF-8");
         response.setStatus(com.dyx.market.types.web.ResponseHttpStatusMapper.toStatusCode(code));
-        response.getWriter().write(JSON.toJSONString(Response.builder()
+        response.getWriter().write(JsonUtils.toJSONString(Response.builder()
                 .code(code)
                 .info(ResponseCode.APP_TOKEN_ERROR.getInfo())
                 .build()));

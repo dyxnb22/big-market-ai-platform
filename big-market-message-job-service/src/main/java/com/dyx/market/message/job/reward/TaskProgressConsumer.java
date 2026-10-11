@@ -1,7 +1,7 @@
 package com.dyx.market.message.job.reward;
 
-import com.alibaba.fastjson2.JSON;
-import com.alibaba.fastjson2.TypeReference;
+import com.dyx.market.types.util.JsonUtils;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.dyx.market.domain.reward.model.TaskProgressEvent;
 import com.dyx.market.trigger.api.IMarketTaskProgressService;
 import com.dyx.market.trigger.api.dto.TaskProgressEventDTO;
@@ -24,8 +24,8 @@ public class TaskProgressConsumer {
     @RabbitListener(queuesToDeclare = @Queue(value = TaskProgressEvent.TOPIC, durable = "true",
             arguments = @Argument(name = "x-dead-letter-exchange", value = "dlx")))
     public void consume(String payload) {
-        BaseEvent.EventMessage<TaskProgressEventDTO> envelope = JSON.parseObject(payload,
-                new TypeReference<BaseEvent.EventMessage<TaskProgressEventDTO>>() {}.getType());
+        BaseEvent.EventMessage<TaskProgressEventDTO> envelope = JsonUtils.parseObject(payload,
+                new TypeReference<BaseEvent.EventMessage<TaskProgressEventDTO>>() { });
         TaskProgressEventDTO event = envelope == null ? null : envelope.getData();
         if (event == null || envelope.getId() == null || !envelope.getId().equals(event.getEventId())
                 || !envelope.getId().matches("[A-Za-z0-9_-]{1,80}") || event.getUserId() == null

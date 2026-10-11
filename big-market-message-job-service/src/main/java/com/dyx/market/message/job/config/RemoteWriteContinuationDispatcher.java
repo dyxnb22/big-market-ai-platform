@@ -1,6 +1,6 @@
 package com.dyx.market.message.job.config;
 
-import com.alibaba.fastjson.JSON;
+import com.dyx.market.types.util.JsonUtils;
 import com.dyx.market.domain.chat.adapter.repository.IChatCreditSessionRepository;
 import com.dyx.market.trigger.api.dto.CreditTradeRequestDTO;
 import com.dyx.market.trigger.api.dto.AccountQuotaCreateOrderRequestDTO;
@@ -35,7 +35,7 @@ public class RemoteWriteContinuationDispatcher {
             return;
         }
         if (RemoteWriteOperations.CREDIT_CREATE.equals(task.getOperation())) {
-            CreditTradeRequestDTO dto = JSON.parseObject(task.getPayload(), CreditTradeRequestDTO.class);
+            CreditTradeRequestDTO dto = JsonUtils.parseObject(task.getPayload(), CreditTradeRequestDTO.class);
             if (dto != null && "CONVERT_SKU".equals(dto.getTradeName())) {
                 creditPayExchangeApplicationService.continueAfterRemoteCreditCreated(
                         dto.getUserId(), dto.getOutBusinessNo());
@@ -46,7 +46,7 @@ public class RemoteWriteContinuationDispatcher {
     }
 
     private void continueChatDeductIfNeeded(PendingRemoteWriteTask task) {
-        CreditTradeRequestDTO dto = JSON.parseObject(task.getPayload(), CreditTradeRequestDTO.class);
+        CreditTradeRequestDTO dto = JsonUtils.parseObject(task.getPayload(), CreditTradeRequestDTO.class);
         if (dto == null || StringUtils.isBlank(dto.getUserId()) || StringUtils.isBlank(dto.getOutBusinessNo())
                 || !"OPENAI_PAY".equals(dto.getTradeName()) || !"reverse".equals(dto.getTradeType())) {
             return;
@@ -62,7 +62,7 @@ public class RemoteWriteContinuationDispatcher {
     }
 
     private void continueCreditPayIfNeeded(PendingRemoteWriteTask task) {
-        AccountQuotaCreateOrderRequestDTO dto = JSON.parseObject(task.getPayload(), AccountQuotaCreateOrderRequestDTO.class);
+        AccountQuotaCreateOrderRequestDTO dto = JsonUtils.parseObject(task.getPayload(), AccountQuotaCreateOrderRequestDTO.class);
         if (dto == null || !"credit_pay_trade".equals(dto.getOrderTradeType())) {
             return;
         }
