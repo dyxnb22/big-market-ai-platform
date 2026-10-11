@@ -2,7 +2,6 @@ package com.dyx.market.chatbot.service;
 
 import com.dyx.market.infrastructure.adapter.repository.ChatCreditSessionSupport;
 import com.dyx.market.infrastructure.adapter.repository.ChatRequestIdempotencySupport;
-import com.dyx.market.domain.auth.config.TokenRevocationConfig;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.Import;
@@ -13,7 +12,6 @@ import org.springframework.context.annotation.Import;
  * 使用 Nacos 驱动的 {@code PlatformConfigService} 快照与 Redis（requestId 幂等）。
  */
 @SpringBootApplication(scanBasePackages = {
-        "com.dyx.market.chatbot.service",
         "com.dyx.market.chatbot",
         "com.dyx.market.domain.auth",
         "com.dyx.market.management",

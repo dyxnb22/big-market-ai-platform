@@ -1,6 +1,5 @@
 package com.dyx.market.account;
 
-import com.dyx.market.account.config.LocalActivityPortConfig;
 import com.dyx.market.domain.activity.application.RaffleApplicationService;
 import com.dyx.market.domain.activity.service.partake.RaffleActivityPartakeService;
 import org.apache.dubbo.config.spring.context.annotation.EnableDubbo;
@@ -9,7 +8,6 @@ import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.EnableAspectJAutoProxy;
-import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.ImportResource;
 import org.springframework.context.annotation.FilterType;
 
@@ -17,7 +15,7 @@ import org.springframework.context.annotation.FilterType;
  * 账户服务启动入口：对外提供积分与活动额度相关的 Dubbo RPC。
  * <p>
  * 注册积分（credit）与活动额度（quota）的 Dubbo Provider；本地开发可通过
- * {@link LocalActivityPortConfig} 使用进程内适配器，便于精简学习运行。
+ * {@link com.dyx.market.account.config.LocalActivityPortConfig} 使用进程内适配器，便于精简学习运行。
  * <p>
  * 组件扫描范围：
  * <ul>
@@ -47,7 +45,6 @@ import org.springframework.context.annotation.FilterType;
         RaffleActivityPartakeService.class
 }))
 @EnableDubbo
-@Import(LocalActivityPortConfig.class)
 @ImportResource(locations = {"classpath:spring/spring-config-token.xml"})
 @EnableAspectJAutoProxy(proxyTargetClass = true)
 public class AccountServiceApplication {

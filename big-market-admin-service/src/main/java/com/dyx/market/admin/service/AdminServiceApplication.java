@@ -9,8 +9,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
  * {@code PlatformConfigService} 以 Nacos 为唯一配置来源，并在进程内保留只读快照。
  */
 @SpringBootApplication(scanBasePackages = {
-        "com.dyx.market.admin.service",   // 本模块配置（拦截器、WebMvcConfig）
-        "com.dyx.market.admin",           // AdminConfigController
+        "com.dyx.market.admin",           // 本模块配置（拦截器、WebMvcConfig）与 AdminConfigController
         "com.dyx.market.management",      // PlatformConfigService
         "com.dyx.market.domain.auth"      // 无状态 JWT AuthService，供拦截器使用
 })
