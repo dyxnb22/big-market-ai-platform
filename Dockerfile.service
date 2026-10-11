@@ -1,11 +1,10 @@
 # 所有 Spring Boot 微服务共用的参数化 Dockerfile。
 # 用法：docker build --build-arg MODULE_NAME=big-market-auth-service -t big-market-auth-service .
-FROM eclipse-temurin:17-jre-jammy@sha256:475d8e96b4b2bfe08999e5e854755c773af1581acdf959a4545d88f0696a2339
+FROM eclipse-temurin:21-jre-jammy@sha256:f04fb34e053148344e83317976114ec3f37e4b830ec8bdab5a2fe3cecd7d010b
 
 ARG MODULE_NAME
 ENV PARAMS=""
-# Dubbo 3.3.6 Hessian2 在 JDK 17 上需要的临时开放项，学习环境暂时保留。
-ENV JAVA_OPTS="--add-opens=java.base/java.lang=ALL-UNNAMED --add-opens=java.base/java.math=ALL-UNNAMED --add-opens=java.base/java.util=ALL-UNNAMED"
+ENV JAVA_OPTS=""
 ENV TZ=Asia/Shanghai
 
 RUN ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && echo $TZ > /etc/timezone

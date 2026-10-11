@@ -1,4 +1,6 @@
 spring:
+  application:
+    name: big-market-gateway
   data:
     redis:
       host: ${REDIS_HOST:127.0.0.1}
@@ -28,6 +30,13 @@ gateway:
     burst-capacity: ${GATEWAY_RATE_LIMITER_BURST:200}
 
 management:
+  # 分布式链路追踪：W3C tracecontext 传播，OTLP 导出 Jaeger（本机 4318 / docker jaeger:4318）。
+  tracing:
+    sampling:
+      probability: ${TRACING_SAMPLING:1.0}
+  otlp:
+    tracing:
+      endpoint: ${OTLP_ENDPOINT:http://127.0.0.1:4318/v1/traces}
   endpoints:
     web:
       exposure:

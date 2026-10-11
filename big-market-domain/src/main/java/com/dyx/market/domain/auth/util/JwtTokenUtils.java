@@ -48,11 +48,11 @@ public final class JwtTokenUtils {
         if (StringUtils.isBlank(token)) {
             return null;
         }
-        return Jwts.parserBuilder()
-                .setSigningKey(buildSigningKey(jwtSecret))
+        return Jwts.parser()
+                .verifyWith(buildSigningKey(jwtSecret))
                 .build()
-                .parseClaimsJws(token)
-                .getBody();
+                .parseSignedClaims(token)
+                .getPayload();
     }
 
     private static byte[] sha256(byte[] input) {

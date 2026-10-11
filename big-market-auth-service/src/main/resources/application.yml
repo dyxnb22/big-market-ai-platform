@@ -1,4 +1,6 @@
 spring:
+  application:
+    name: big-market-auth-service
   profiles:
     active: dev
 
@@ -46,6 +48,13 @@ redis:
       keep-alive: true
 
 management:
+  # 分布式链路追踪：W3C tracecontext 传播，OTLP 导出 Jaeger（本机 4318 / docker jaeger:4318）。
+  tracing:
+    sampling:
+      probability: ${TRACING_SAMPLING:1.0}
+  otlp:
+    tracing:
+      endpoint: ${OTLP_ENDPOINT:http://127.0.0.1:4318/v1/traces}
   endpoints:
     web:
       exposure:
@@ -67,3 +76,10 @@ logging:
 platform:
   growth:
     storage-enabled: ${PLATFORM_GROWTH_STORAGE_ENABLED:false}
+
+# OpenAPI 文档（本地学习环境默认开启；secure overlay 可设 SWAGGER_ENABLED=false 关闭）
+springdoc:
+  api-docs:
+    enabled: ${SWAGGER_ENABLED:true}
+  swagger-ui:
+    enabled: ${SWAGGER_ENABLED:true}

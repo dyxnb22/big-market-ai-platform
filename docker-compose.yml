@@ -39,6 +39,7 @@ services:
       - AUTH_REGISTRATION_ENABLED=${AUTH_REGISTRATION_ENABLED:-false}
       - AUTH_SEED_ADMIN_USER_IDS=${AUTH_SEED_ADMIN_USER_IDS:-${ADMIN_USER_IDS:-admin}}
       - SPRING_PROFILES_ACTIVE=docker
+      - OTLP_ENDPOINT=http://jaeger:4318/v1/traces
       - JWT_SECRET=${JWT_SECRET:-change-me-in-docker-dev-only}
       - APP_AUTH_SEED_USERS=${APP_AUTH_SEED_USERS:-xiaofuge:demo,admin:admin}
       - MYSQL_HOST=mysql
@@ -77,6 +78,7 @@ services:
       - AUTH_SESSION_CHECK_ENABLED=${AUTH_SESSION_CHECK_ENABLED:-true}
       - AUTH_SERVICE_URL=http://big-market-auth-service:8081
       - SPRING_PROFILES_ACTIVE=docker
+      - OTLP_ENDPOINT=http://jaeger:4318/v1/traces
       - JWT_SECRET=${JWT_SECRET:-change-me-in-docker-dev-only}
       - ADMIN_TOKEN=${ADMIN_TOKEN:-admin-dev-token}
       - ADMIN_USER_IDS=${ADMIN_USER_IDS:-admin}
@@ -126,10 +128,12 @@ services:
       - AI_PROVIDER_KEY=${AI_PROVIDER_KEY:-${DEEPSEEK_API_KEY:-}}
       - REGISTRY_ADDRESS=nacos://nacos:8848
       - SERVER_PORT=8084
+      - SPRING_THREADS_VIRTUAL_ENABLED=true
       - APP_INTERNAL_RPC_TOKEN=${APP_INTERNAL_RPC_TOKEN:-big-market-internal-dev}
       - AUTH_SESSION_CHECK_ENABLED=${AUTH_SESSION_CHECK_ENABLED:-true}
       - AUTH_SERVICE_URL=http://big-market-auth-service:8081
       - SPRING_PROFILES_ACTIVE=docker
+      - OTLP_ENDPOINT=http://jaeger:4318/v1/traces
       - JWT_SECRET=${JWT_SECRET:-change-me-in-docker-dev-only}
       - APP_JWT_SECRET=${JWT_SECRET:-change-me-in-docker-dev-only}
       - API_VERSION=v1
@@ -178,10 +182,12 @@ services:
       - PLATFORM_RESOURCE_MASTER_KEY=${PLATFORM_RESOURCE_MASTER_KEY:-}
       - HTTP_SECURITY_ENABLED=${HTTP_SECURITY_ENABLED:-true}
       - SERVER_PORT=8083
+      - SPRING_THREADS_VIRTUAL_ENABLED=true
       - APP_INTERNAL_RPC_TOKEN=${APP_INTERNAL_RPC_TOKEN:-big-market-internal-dev}
       - AUTH_SESSION_CHECK_ENABLED=${AUTH_SESSION_CHECK_ENABLED:-true}
       - AUTH_SERVICE_URL=http://big-market-auth-service:8081
       - SPRING_PROFILES_ACTIVE=docker
+      - OTLP_ENDPOINT=http://jaeger:4318/v1/traces
       - JWT_SECRET=${JWT_SECRET:-change-me-in-docker-dev-only}
       - ADMIN_TOKEN=${ADMIN_TOKEN:-admin-dev-token}
       - API_VERSION=v1
@@ -252,6 +258,7 @@ services:
       - PLATFORM_WORKFLOWS_RECOVERY_ENABLED=${PLATFORM_WORKFLOWS_RECOVERY_ENABLED:-false}
       - SERVER_PORT=8085
       - SPRING_PROFILES_ACTIVE=docker
+      - OTLP_ENDPOINT=http://jaeger:4318/v1/traces
       - MYSQL_HOST=mysql
       - MYSQL_PORT=3306
       - MYSQL_USER=${MYSQL_USER:-root}
@@ -298,6 +305,7 @@ services:
       - ACCOUNT_ASSETS_STORAGE_ENABLED=${ACCOUNT_ASSETS_STORAGE_ENABLED:-false}
       - SERVER_PORT=8086
       - SPRING_PROFILES_ACTIVE=docker
+      - OTLP_ENDPOINT=http://jaeger:4318/v1/traces
       - MYSQL_HOST=mysql
       - MYSQL_PORT=3306
       - MYSQL_USER=${MYSQL_USER:-root}
@@ -341,6 +349,7 @@ services:
       - REDIS_PORT=6379
       - SERVER_PORT=8080
       - SPRING_PROFILES_ACTIVE=docker
+      - OTLP_ENDPOINT=http://jaeger:4318/v1/traces
       - AUTH_SERVICE_HOST=big-market-auth-service
       - AUTH_SERVICE_PORT=8081
       - ADMIN_SERVICE_HOST=big-market-admin-service

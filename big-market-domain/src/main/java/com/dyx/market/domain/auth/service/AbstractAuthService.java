@@ -37,24 +37,26 @@ public abstract class AbstractAuthService implements IAuthService {
         long nowMillis = System.currentTimeMillis();
 
         JwtBuilder builder = Jwts.builder()
-                .setClaims(payload)
-                .setId(UUID.randomUUID().toString())
-                .setIssuedAt(new Date(nowMillis))
-                .setSubject(issuer)
-                .signWith(signingKey);
+                .claims(payload)
+                .id(UUID.randomUUID().toString())
+                .issuedAt(new Date(nowMillis))
+                .subject(issuer)
+                // jjwt 0.12+ 不再按密钥强度自动选 HS384/512，统一显式 HS256，
+                // 与 starter-web 的 NimbusJwtDecoder（同样固定 HS256）协同。
+                .signWith(signingKey, Jwts.SIG.HS256);
         if (ttlMillis > 0) {
-            builder.setExpiration(new Date(nowMillis + ttlMillis));
+            builder.expiration(new Date(nowMillis + ttlMillis));
         }
         return builder.compact();
     }
 
     // 解析 jwtToken，得到荷载部分所有键值对（Claim 即 map）
     protected Claims decode(String jwtToken) {
-        return Jwts.parserBuilder()
-                .setSigningKey(signingKey)
+        return Jwts.parser()
+                .verifyWith(signingKey)
                 .build()
-                .parseClaimsJws(JwtTokenUtils.extractToken(jwtToken))
-                .getBody();
+                .parseSignedClaims(JwtTokenUtils.extractToken(jwtToken))
+                .getPayload();
     }
 
     // 判断 jwtToken 是否合法（使用 jjwt 统一实现，替代 auth0）

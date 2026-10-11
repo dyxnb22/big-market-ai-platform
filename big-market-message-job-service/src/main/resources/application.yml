@@ -31,6 +31,10 @@ server:
   port: ${SERVER_PORT:8085}
 
 dubbo:
+  tracing:
+    enabled: true
+    propagation:
+      type: W3C
   application:
     name: big-market-message-job
     version: 1.0
@@ -163,6 +167,13 @@ outbox-schema-guard:
   enabled: ${OUTBOX_SCHEMA_GUARD_ENABLED:true}
 
 management:
+  # 分布式链路追踪：W3C tracecontext 传播，OTLP 导出 Jaeger（本机 4318 / docker jaeger:4318）。
+  tracing:
+    sampling:
+      probability: ${TRACING_SAMPLING:1.0}
+  otlp:
+    tracing:
+      endpoint: ${OTLP_ENDPOINT:http://127.0.0.1:4318/v1/traces}
   endpoints:
     web:
       exposure:

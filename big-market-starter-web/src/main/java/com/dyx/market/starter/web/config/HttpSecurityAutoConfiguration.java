@@ -85,9 +85,8 @@ public class HttpSecurityAutoConfiguration {
     }
     static NimbusJwtDecoder jwtDecoder(String secret) {
         var key = JwtTokenUtils.buildSigningKey(secret);
-        // JJWT chooses HS256/384/512 from the key strength when issuing existing tokens.
-        var algorithm = MacAlgorithm.from(io.jsonwebtoken.SignatureAlgorithm.forSigningKey(key).getValue());
-        var decoder = NimbusJwtDecoder.withSecretKey(key).macAlgorithm(algorithm).build();
+        // 签发端（AbstractAuthService）固定 HS256；<32 字节的密钥由 buildSigningKey SHA-256 拉伸到 256 位。
+        var decoder = NimbusJwtDecoder.withSecretKey(key).macAlgorithm(MacAlgorithm.HS256).build();
         decoder.setJwtValidator(JwtValidators.createDefault());
         return decoder;
     }
