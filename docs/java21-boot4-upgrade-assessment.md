@@ -77,3 +77,14 @@ Spring Boot 4.0（2025-11 发布，Framework 7）**要求 Java 21+ 基线**，�
 - GraalVM native-image（Dubbo Hessian2 + MyBatis XML 反射面太大）。
 - 拆物理库 / 改七服务拓扑（冻结约束）。
 - 直接跳过 JDK 21 上 Boot 4（基线不允许）。
+
+## 5. 明确不升级项与重新开动条件（2026-10-11 评估）
+
+| 项 | 决定 | 重新开动的触发条件 |
+| --- | --- | --- |
+| Dubbo Hessian2 → Triple 协议 | 暂缓 | 出现真实跨语言/外部消费方；Hessian2 安全通告；专门学习 Triple 时开独立分支 |
+| XXL-Job 2.5 → 3.4 | 暂缓 | 2.5 出现 bug/安全通告；arm64 镜像源腐烂（届时先固化 2.5.0 digest 再议） |
+
+依据：Triple 的全部卖点（跨语言/性能/流式）在本仓库不成立，且迁移面落在
+14 个 DubboService、21 个消费文件的钱路径载荷上；XXL-Job 3.4 的 arm64
+第三方镜像缺失（404）且 xxl_job.sql 在冻结初始化内，收益仅为"翻新"。
