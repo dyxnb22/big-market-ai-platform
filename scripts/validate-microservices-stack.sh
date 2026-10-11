@@ -11,7 +11,7 @@
 #   --skip-build    跳过 mvn verify（JAR 已构建时有用）
 #
 # 默认情况下本脚本不会自动启动 Docker。请自行启动服务栈：
-#   docker compose -f docs/dev-ops/docker-compose-environment.yml up -d mysql redis rabbitmq nacos xxl-job-admin elasticsearch
+#   docker compose -f docs/dev-ops/docker-compose-environment.yml up -d mysql redis rabbitmq nacos xxl-job-admin
 #   ./scripts/apply-stack-migrations.sh
 #   docker compose up --build -d
 # 然后运行本脚本（仅执行健康轮询和冒烟测试）。
@@ -83,8 +83,8 @@ fi
 if [ "$START_STACK" = true ]; then
   echo "Step 2/4: Starting infrastructure stack"
   echo "-----------------------------------------------------------------"
-  echo "  docker compose -f docs/dev-ops/docker-compose-environment.yml up -d mysql redis rabbitmq nacos xxl-job-admin elasticsearch"
-  if ! docker compose -f docs/dev-ops/docker-compose-environment.yml up -d mysql redis rabbitmq nacos xxl-job-admin elasticsearch; then
+  echo "  docker compose -f docs/dev-ops/docker-compose-environment.yml up -d mysql redis rabbitmq nacos xxl-job-admin"
+  if ! docker compose -f docs/dev-ops/docker-compose-environment.yml up -d mysql redis rabbitmq nacos xxl-job-admin; then
     echo ""
     echo "Infrastructure stack failed to start."
     echo ""
@@ -164,7 +164,7 @@ else
     echo "Stack is not healthy and --start-stack was not set (no auto-start)."
     echo ""
     echo "Start manually:"
-    echo "  docker compose -f docs/dev-ops/docker-compose-environment.yml up -d mysql redis rabbitmq nacos xxl-job-admin elasticsearch"
+    echo "  docker compose -f docs/dev-ops/docker-compose-environment.yml up -d mysql redis rabbitmq nacos xxl-job-admin"
     echo "  ./scripts/apply-stack-migrations.sh"
     echo "  docker compose up --build -d"
     echo ""

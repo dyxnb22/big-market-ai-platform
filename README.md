@@ -39,7 +39,7 @@ mvn clean package -DskipTests
 ## Start
 
 ```bash
-docker compose -f docs/dev-ops/docker-compose-environment.yml up -d mysql redis rabbitmq nacos xxl-job-admin elasticsearch
+docker compose -f docs/dev-ops/docker-compose-environment.yml up -d mysql redis rabbitmq nacos xxl-job-admin
 docker compose up --build -d
 ```
 
@@ -54,7 +54,7 @@ Gateway address: `http://127.0.0.1:8080`.
 ./scripts/validate-prometheus-config.sh
 mvn -B verify -DfailIfNoTests=false
 # Start stack yourself first (acceptance does NOT auto-start Docker):
-docker compose -f docs/dev-ops/docker-compose-environment.yml up -d mysql redis rabbitmq nacos xxl-job-admin elasticsearch
+docker compose -f docs/dev-ops/docker-compose-environment.yml up -d mysql redis rabbitmq nacos xxl-job-admin
 ./scripts/apply-stack-migrations.sh
 docker compose up --build -d
 npm ci
@@ -69,7 +69,7 @@ Focused unit/context tests:
 ```bash
 mvn -pl big-market-market-service,big-market-message-job-service,big-market-domain,big-market-infrastructure -am test \
   -DfailIfNoTests=false -Dsurefire.failIfNoSpecifiedTests=false
-docker compose -f docs/dev-ops/docker-compose-environment.yml up -d mysql redis rabbitmq nacos xxl-job-admin elasticsearch
+docker compose -f docs/dev-ops/docker-compose-environment.yml up -d mysql redis rabbitmq nacos xxl-job-admin
 docker compose up --build -d
 ./scripts/validate-microservices-stack.sh   # no auto-start; add --start-stack to compose up
 ./scripts/smoke-api.sh

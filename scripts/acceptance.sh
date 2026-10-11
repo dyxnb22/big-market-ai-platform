@@ -104,7 +104,7 @@ Stack is not healthy and --start-stack was not set (no auto-start).
 
 Start manually, then re-run acceptance:
 
-  docker compose -f docs/dev-ops/docker-compose-environment.yml up -d mysql redis rabbitmq nacos xxl-job-admin elasticsearch
+  docker compose -f docs/dev-ops/docker-compose-environment.yml up -d mysql redis rabbitmq nacos xxl-job-admin
   ./scripts/apply-stack-migrations.sh
   docker compose up --build -d
   # secure 配置覆盖层：
@@ -274,7 +274,7 @@ fi
 
 if [ "$START_STACK" = true ]; then
   begin_gate "start stack"
-  if ! docker compose -f "$INFRA_COMPOSE_FILE" up -d mysql redis rabbitmq nacos xxl-job-admin elasticsearch; then
+  if ! docker compose -f "$INFRA_COMPOSE_FILE" up -d mysql redis rabbitmq nacos xxl-job-admin; then
     fail_gate "infra docker up"
   fi
   if ! ./scripts/apply-stack-migrations.sh; then

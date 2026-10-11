@@ -5,7 +5,7 @@
 #   docker compose -f docs/dev-ops/docker-compose-environment.yml up -d
 #
 # 本文件将所有应用服务接入该现有网络，使它们可以通过容器名访问 mysql、redis、
-# rabbitmq、nacos、elasticsearch 和 xxl-job-admin，避免重复创建基础设施。
+# rabbitmq、nacos 和 xxl-job-admin，避免重复创建基础设施。
 # 所有服务都明确使用 restart: "no"，这样 Docker Desktop/daemon 启动时不会
 # 自动启动本项目或其基础设施栈。
 #
@@ -225,7 +225,6 @@ services:
       - NACOS_RUNTIME_DATA_ID=${NACOS_RUNTIME_DATA_ID:-big-market-runtime-switches}
       - NACOS_RUNTIME_GROUP=${NACOS_RUNTIME_GROUP:-DEFAULT_GROUP}
       - NACOS_CONFIG_NAMESPACE=${NACOS_CONFIG_NAMESPACE:-public}
-      - ELASTICSEARCH_HOST=elasticsearch
       - ELASTICSEARCH_PORT=9200
       - XXL_JOB_HOST=xxl-job-admin
       - XXL_JOB_PORT=9090
@@ -275,7 +274,6 @@ services:
       - RABBITMQ_USER=${RABBITMQ_USER:-admin}
       - RABBITMQ_PASS=${RABBITMQ_PASS:-admin}
       - DUBBO_REGISTRY_ADDRESS=nacos://nacos:8848
-      - ELASTICSEARCH_HOST=elasticsearch
       - ELASTICSEARCH_PORT=9200
       - XXL_JOB_HOST=xxl-job-admin
       - XXL_JOB_PORT=9090
@@ -323,7 +321,6 @@ services:
       - RABBITMQ_USER=${RABBITMQ_USER:-admin}
       - RABBITMQ_PASS=${RABBITMQ_PASS:-admin}
       - DUBBO_REGISTRY_ADDRESS=nacos://nacos:8848
-      - ELASTICSEARCH_HOST=elasticsearch
       - ELASTICSEARCH_PORT=9200
       - GATEWAY_API_HOST=big-market-gateway
     networks:
