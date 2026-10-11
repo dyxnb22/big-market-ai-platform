@@ -96,11 +96,7 @@ public class ChatbotApplicationService {
      * <p>AI 调用失败时按 requestId 退还已扣积分；退款 HTTP 失败则标记 pending 由补偿 Job 处理。</p>
      */
     public ChatbotAskResponseDTO ask(ChatbotAskRequestDTO request, String token) {
-        if (null == request || StringUtils.isBlank(request.getMessage())
-                || StringUtils.length(request.getMessage()) > MAX_MESSAGE_LENGTH
-                || StringUtils.length(request.getRequestId()) > MAX_REQUEST_ID_LENGTH) {
-            throw new AppException(ResponseCode.ILLEGAL_PARAMETER.getCode(), ResponseCode.ILLEGAL_PARAMETER.getInfo());
-        }
+        validateAskRequest(request);
         ChatbotRuntimeConfig runtimeConfig = ChatbotRuntimeConfig.from(
                 platformConfigService.snapshotValues(CONFIG_NS_CHATBOT));
         String authenticatedUser = chatTokenUserSupport.resolveUserId(token);
@@ -108,15 +104,7 @@ public class ChatbotApplicationService {
             throw new AppException(ResponseCode.Login.TOKEN_ERROR.getCode(), "登录已失效，请重新登录");
         }
         if (!runtimeConfig.enabled) {
-            if (durableBillingEnabled && StringUtils.isNotBlank(authenticatedUser)
-                    && StringUtils.isNotBlank(request.getRequestId())) {
-                ChatInvocation existing = chatInvocationRepository.findByRequest(authenticatedUser, request.getRequestId());
-                if (existing != null) {
-                    validateRequestHash(existing, request);
-                    return replayInvocation(existing);
-                }
-            }
-            return disabledResponse(token);
+            return disabledOrReplayResponse(request, authenticatedUser, token);
         }
 
         int configuredCost = parseCostConfig(runtimeConfig.costPerAsk);
@@ -135,7 +123,36 @@ public class ChatbotApplicationService {
         if (!durableBillingEnabled && effectiveCost > 0) {
             throw new AppException(ResponseCode.UN_ERROR.getCode(), "持久账单尚未启用，暂时不能接受积分付费调用");
         }
+        return executeRedisIdempotentAsk(request, token, userId, requestId, runtimeConfig, effectiveCost);
+    }
 
+    /** 入参与长度护栏；业务键长度限制由各持久化路径单独校验。 */
+    private void validateAskRequest(ChatbotAskRequestDTO request) {
+        if (null == request || StringUtils.isBlank(request.getMessage())
+                || StringUtils.length(request.getMessage()) > MAX_MESSAGE_LENGTH
+                || StringUtils.length(request.getRequestId()) > MAX_REQUEST_ID_LENGTH) {
+            throw new AppException(ResponseCode.ILLEGAL_PARAMETER.getCode(), ResponseCode.ILLEGAL_PARAMETER.getInfo());
+        }
+    }
+
+    /** 关闭态：登录用户的历史请求可按持久化记录重放；其余直接回复停用文案。 */
+    private ChatbotAskResponseDTO disabledOrReplayResponse(ChatbotAskRequestDTO request,
+                                                           String authenticatedUser, String token) {
+        if (durableBillingEnabled && StringUtils.isNotBlank(authenticatedUser)
+                && StringUtils.isNotBlank(request.getRequestId())) {
+            ChatInvocation existing = chatInvocationRepository.findByRequest(authenticatedUser, request.getRequestId());
+            if (existing != null) {
+                validateRequestHash(existing, request);
+                return replayInvocation(existing);
+            }
+        }
+        return disabledResponse(token);
+    }
+
+    /** 持久账单关闭（或匿名调用）时的 Redis 幂等执行路径。 */
+    private ChatbotAskResponseDTO executeRedisIdempotentAsk(ChatbotAskRequestDTO request, String token,
+                                                            String userId, String requestId,
+                                                            ChatbotRuntimeConfig runtimeConfig, int effectiveCost) {
         ChatRequestIdempotencySupport.CachedChatResponse cached =
                 chatRequestIdempotencySupport.findCompleted(userId, requestId);
         if (cached != null) {
@@ -209,20 +226,7 @@ public class ChatbotApplicationService {
         String requestId = request.getRequestId();
         ChatInvocation invocation = chatInvocationRepository.findByRequest(userId, requestId);
         if (invocation == null) {
-            boolean remote = isChargeableRemoteProvider(config);
-            if (currentCost > 0 && (userId.length() > 32 || requestId.length() > 64
-                    || ("chat_refund_" + userId + "_" + requestId).length() > 64)) {
-                throw new AppException(ResponseCode.ILLEGAL_PARAMETER.getCode(), "请求编号超过当前积分业务键长度限制");
-            }
-            String provider = remote ? PROVIDER_DEEPSEEK : DEFAULT_PROVIDER;
-            String model = remote ? config.model : DEFAULT_PROVIDER;
-            String baseUrl = remote ? validateRemoteBaseUrl(config.baseUrl) : null;
-            invocation = chatInvocationRepository.createOrFind(ChatInvocation.builder()
-                    .invocationId(UUID.randomUUID().toString().replace("-", ""))
-                    .userId(userId).requestId(requestId).requestHash(requestHash(request))
-                    .provider(provider).model(model).baseUrl(baseUrl)
-                    .priceVersion(digest(JsonUtils.toJSONString(Arrays.asList(provider, model, baseUrl, currentCost))))
-                    .quotedCredit(BigDecimal.valueOf(currentCost)).build());
+            invocation = createInvocation(request, userId, requestId, config, currentCost);
         }
         validateRequestHash(invocation, request);
         if (invocation.isTerminal()) {
@@ -231,22 +235,9 @@ public class ChatbotApplicationService {
 
         if (ChatInvocation.CREATED.equals(invocation.getState())
                 || ChatInvocation.LEGACY_PENDING.equals(invocation.getState())) {
-            ChatRequestIdempotencySupport.CachedChatResponse legacy =
-                    chatRequestIdempotencySupport.findCompleted(userId, requestId);
-            if (legacy != null) {
-                importLegacyResult(invocation, legacy);
-                return replayInvocation(chatInvocationRepository.findByRequest(userId, requestId));
-            }
-            if (ChatInvocation.LEGACY_PENDING.equals(invocation.getState())) {
-                throw pendingInvocation();
-            }
-            if (invocation.getDeductState() != null || chatRequestIdempotencySupport.hasRequest(userId, requestId)) {
-                BigDecimal knownCredit = invocation.getDeductAmount() == null
-                        ? null : BigDecimal.valueOf(invocation.getDeductAmount());
-                chatInvocationRepository.importLegacy(invocation, ChatInvocation.CREATED,
-                        ChatInvocation.LEGACY_PENDING, knownCredit, null, null,
-                        "历史请求尚未确认结果，请查看账单；不会重复调用模型");
-                throw pendingInvocation();
+            Optional<ChatbotAskResponseDTO> legacyReplay = resolveLegacyImportOrPending(userId, requestId, invocation);
+            if (legacyReplay.isPresent()) {
+                return legacyReplay.get();
             }
         } else {
             throw pendingInvocation();
@@ -267,6 +258,65 @@ public class ChatbotApplicationService {
             return replayInvocation(chatInvocationRepository.findByRequest(userId, requestId));
         }
 
+        BigDecimal balance = deductForInvocation(token, invocation, requestId, cost);
+        String answer = invokeModelForInvocation(request, token, invocation, config, remote, cost, userId);
+        ChatbotAskResponseDTO response = ChatbotAskResponseDTO.builder()
+                .intent("chat").toolName(invocation.getProvider()).success(true).answer(answer)
+                .creditDeducted(BigDecimal.valueOf(cost)).creditBalance(balance)
+                .requestId(requestId).invocationId(invocation.getInvocationId())
+                .invocationState(ChatInvocation.SUCCEEDED).build();
+        // 写结果失败时保持 CALLING 等待核验，不能把持久化异常当作模型失败而退款。
+        if (!chatInvocationRepository.complete(invocation, ChatInvocation.CALLING, ChatInvocation.SUCCEEDED,
+                JsonUtils.toJSONString(response), null, null)) {
+            throw pendingInvocation();
+        }
+        return response;
+    }
+
+    /** 首次到达的请求：校验业务键长度后按配置快照登记调用凭据与报价。 */
+    private ChatInvocation createInvocation(ChatbotAskRequestDTO request, String userId, String requestId,
+                                            ChatbotRuntimeConfig config, int currentCost) {
+        boolean remote = isChargeableRemoteProvider(config);
+        if (currentCost > 0 && (userId.length() > 32 || requestId.length() > 64
+                || ("chat_refund_" + userId + "_" + requestId).length() > 64)) {
+            throw new AppException(ResponseCode.ILLEGAL_PARAMETER.getCode(), "请求编号超过当前积分业务键长度限制");
+        }
+        String provider = remote ? PROVIDER_DEEPSEEK : DEFAULT_PROVIDER;
+        String model = remote ? config.model : DEFAULT_PROVIDER;
+        String baseUrl = remote ? validateRemoteBaseUrl(config.baseUrl) : null;
+        return chatInvocationRepository.createOrFind(ChatInvocation.builder()
+                .invocationId(UUID.randomUUID().toString().replace("-", ""))
+                .userId(userId).requestId(requestId).requestHash(requestHash(request))
+                .provider(provider).model(model).baseUrl(baseUrl)
+                .priceVersion(digest(JsonUtils.toJSONString(Arrays.asList(provider, model, baseUrl, currentCost))))
+                .quotedCredit(BigDecimal.valueOf(currentCost)).build());
+    }
+
+    /** 遗留幂等结果可导入则返回重放响应；LEGACY_PENDING 或未知扣费状态一律按待确认拒绝。 */
+    private Optional<ChatbotAskResponseDTO> resolveLegacyImportOrPending(String userId, String requestId,
+                                                                         ChatInvocation invocation) {
+        ChatRequestIdempotencySupport.CachedChatResponse legacy =
+                chatRequestIdempotencySupport.findCompleted(userId, requestId);
+        if (legacy != null) {
+            importLegacyResult(invocation, legacy);
+            return Optional.of(replayInvocation(chatInvocationRepository.findByRequest(userId, requestId)));
+        }
+        if (ChatInvocation.LEGACY_PENDING.equals(invocation.getState())) {
+            throw pendingInvocation();
+        }
+        if (invocation.getDeductState() != null || chatRequestIdempotencySupport.hasRequest(userId, requestId)) {
+            BigDecimal knownCredit = invocation.getDeductAmount() == null
+                    ? null : BigDecimal.valueOf(invocation.getDeductAmount());
+            chatInvocationRepository.importLegacy(invocation, ChatInvocation.CREATED,
+                    ChatInvocation.LEGACY_PENDING, knownCredit, null, null,
+                    "历史请求尚未确认结果，请查看账单；不会重复调用模型");
+            throw pendingInvocation();
+        }
+        return Optional.empty();
+    }
+
+    /** 扣费阶段：确认余额→扣款→DEDUCTED/CALLING 状态推进；免费调用仅查询余额。 */
+    private BigDecimal deductForInvocation(String token, ChatInvocation invocation, String requestId, int cost) {
         BigDecimal balance;
         if (cost > 0) {
             try {
@@ -300,10 +350,15 @@ public class ChatbotApplicationService {
         } else {
             balance = queryBalanceOrUnknown(token);
         }
+        return balance;
+    }
 
-        String answer;
+    /** 模型调用阶段：失败时按原扣费号退款并落 FAILED 记录。 */
+    private String invokeModelForInvocation(ChatbotAskRequestDTO request, String token, ChatInvocation invocation,
+                                            ChatbotRuntimeConfig config, boolean remote, int cost, String userId) {
+        String requestId = invocation.getRequestId();
         try {
-            answer = remote
+            return remote
                     ? callDeepSeek(request.getMessage(), config.apiKey, invocation.getBaseUrl(), invocation.getModel())
                     : localFallback(request.getMessage());
         } catch (Exception e) {
@@ -318,17 +373,6 @@ public class ChatbotApplicationService {
             }
             throw new AppException(ResponseCode.UN_ERROR.getCode(), failureAnswer);
         }
-        ChatbotAskResponseDTO response = ChatbotAskResponseDTO.builder()
-                .intent("chat").toolName(invocation.getProvider()).success(true).answer(answer)
-                .creditDeducted(BigDecimal.valueOf(cost)).creditBalance(balance)
-                .requestId(requestId).invocationId(invocation.getInvocationId())
-                .invocationState(ChatInvocation.SUCCEEDED).build();
-        // 写结果失败时保持 CALLING 等待核验，不能把持久化异常当作模型失败而退款。
-        if (!chatInvocationRepository.complete(invocation, ChatInvocation.CALLING, ChatInvocation.SUCCEEDED,
-                JsonUtils.toJSONString(response), null, null)) {
-            throw pendingInvocation();
-        }
-        return response;
     }
 
     private void importLegacyResult(ChatInvocation invocation, ChatRequestIdempotencySupport.CachedChatResponse cached) {
