@@ -24,6 +24,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.redisson.api.RLock;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.TransactionStatus;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import jakarta.annotation.Resource;
@@ -68,98 +69,21 @@ public class CreditRepository implements ICreditRepository {
     @Override
     public void saveUserCreditTradeOrder(TradeAggregate tradeAggregate) {
         String userId = tradeAggregate.getUserId();
-        CreditAccountEntity creditAccountEntity = tradeAggregate.getCreditAccountEntity();
         CreditOrderEntity creditOrderEntity = tradeAggregate.getCreditOrderEntity();
         TaskEntity taskEntity = tradeAggregate.getTaskEntity();
         CreditGrantCommand grantCommand = tradeAggregate.getGrantCommand();
 
-        // 积分账户
-        UserCreditAccount userCreditAccountReq = new UserCreditAccount();
-        userCreditAccountReq.setUserId(userId);
-        userCreditAccountReq.setTotalAmount(creditAccountEntity.getAdjustAmount());
-        // 知识；仓储往上有业务语义，仓储往下到 dao 操作是没有业务语义的。所以不用在乎这块使用的字段名称，直接用持久化对象即可。
-        userCreditAccountReq.setAvailableAmount(creditAccountEntity.getAdjustAmount());
-        userCreditAccountReq.setAccountStatus(AccountStatusVO.open.getCode());
-
-        // 积分订单
-        UserCreditOrder userCreditOrderReq = new UserCreditOrder();
-        userCreditOrderReq.setUserId(creditOrderEntity.getUserId());
-        userCreditOrderReq.setOrderId(creditOrderEntity.getOrderId());
-        userCreditOrderReq.setTradeName(creditOrderEntity.getTradeName().getName());
-        userCreditOrderReq.setTradeType(creditOrderEntity.getTradeType().getCode());
-        userCreditOrderReq.setTradeAmount(creditOrderEntity.getTradeAmount());
-        userCreditOrderReq.setOutBusinessNo(creditOrderEntity.getOutBusinessNo());
+        UserCreditAccount userCreditAccountReq = buildAccountRequest(userId, tradeAggregate.getCreditAccountEntity());
+        UserCreditOrder userCreditOrderReq = buildOrderRequest(creditOrderEntity);
 
         RLock lock = redisService.getLock(Constants.RedisKey.USER_CREDIT_ACCOUNT_LOCK + userId + Constants.UNDERLINE + creditOrderEntity.getOutBusinessNo());
         try {
             lock.lock();
             dbRouter.doRouter(userId);
             // 编程式事务
-            Integer applied = transactionTemplate.execute(status -> {
-                try {
-                    if (grantCommand != null) {
-                        creditGrantOperationPort.begin(userId, grantCommand,
-                                creditOrderEntity.getOutBusinessNo(), creditOrderEntity.getTradeAmount());
-                    }
-                    // 1. 保存账户积分
-                    UserCreditAccount userCreditAccount = userCreditAccountDao.queryUserCreditAccount(userCreditAccountReq);
-                    if (null == userCreditAccount) {
-                        if (userCreditAccountReq.getAvailableAmount().signum() < 0) {
-                            status.setRollbackOnly();
-                            throw new AppException(ResponseCode.USER_CREDIT_ACCOUNT_NO_AVAILABLE_AMOUNT.getCode(), "积分账户不存在，不能直接扣减");
-                        }
-                        userCreditAccountDao.insert(userCreditAccountReq);
-                    } else {
-                        if (!AccountStatusVO.open.getCode().equals(userCreditAccount.getAccountStatus())) {
-                            if (grantCommand != null) {
-                                creditGrantOperationPort.reject(userId, grantCommand,
-                                        ResponseCode.UN_ERROR.getCode(), "积分账户已冻结，本次奖励未授予");
-                                return 0;
-                            }
-                            status.setRollbackOnly();
-                            throw new AppException(ResponseCode.UN_ERROR.getCode(), "积分账户已冻结");
-                        }
-                        BigDecimal availableAmount = userCreditAccountReq.getAvailableAmount();
-                        if (availableAmount.compareTo(BigDecimal.ZERO) >= 0) {
-                            int addCount = grantCommand != null && grantCommand.getEligibleHoldingBelow() != null
-                                    ? creditGrantOperationPort.grantEligible(userId, availableAmount,
-                                        grantCommand.getEligibleHoldingBelow())
-                                    : userCreditAccountDao.updateAddAmount(userCreditAccountReq);
-                            if (addCount != 1) {
-                                if (grantCommand != null) {
-                                    creditGrantOperationPort.reject(userId, grantCommand,
-                                            ResponseCode.ILLEGAL_PARAMETER.getCode(), "当前余额不符合奖励领取条件");
-                                    return 0;
-                                }
-                                status.setRollbackOnly();
-                                throw new AppException(ResponseCode.UN_ERROR.getCode(), "积分账户状态已变更");
-                            }
-                        } else {
-                            int subtractionCount = userCreditAccountDao.updateSubtractionAmount(userCreditAccountReq);
-                            if (1 != subtractionCount) {
-                                status.setRollbackOnly();
-                                throw new AppException(ResponseCode.USER_CREDIT_ACCOUNT_NO_AVAILABLE_AMOUNT.getCode(), ResponseCode.USER_CREDIT_ACCOUNT_NO_AVAILABLE_AMOUNT.getInfo());
-                            }
-                        }
-                    }
-                    // 2. 保存账户订单
-                    userCreditOrderDao.insert(userCreditOrderReq);
-                    // 3. 写入任务
-                    creditTradeTaskOutboxPort.insert(taskEntity);
-                    if (grantCommand != null) {
-                        creditGrantOperationPort.succeed(userId, grantCommand, creditOrderEntity.getOrderId());
-                    }
-                } catch (DuplicateKeyException e) {
-                    status.setRollbackOnly();
-                    log.warn("调整账户积分额度唯一索引冲突，幂等返回 userId:{} orderId:{} outBusinessNo:{}", userId, creditOrderEntity.getOrderId(), creditOrderEntity.getOutBusinessNo());
-                    throw new AppException(ResponseCode.INDEX_DUP.getCode(), ResponseCode.INDEX_DUP.getInfo());
-                } catch (Exception e) {
-                    status.setRollbackOnly();
-                    log.error("调整账户积分额度失败 userId:{} orderId:{}", userId, creditOrderEntity.getOrderId(), e);
-                    throw e;
-                }
-                return 1;
-            });
+            Integer applied = transactionTemplate.execute(status ->
+                    applyTradeInTransaction(status, userId, creditOrderEntity,
+                            userCreditAccountReq, userCreditOrderReq, taskEntity, grantCommand));
             if (applied == null || applied == 0) {
                 // 条件拒绝凭据已经提交；不返回一个未产生的订单号，也不发布交易消息。
                 throw new AppException(ResponseCode.ILLEGAL_PARAMETER.getCode(), "本次奖励未授予，请查询原操作凭据");
@@ -171,6 +95,104 @@ public class CreditRepository implements ICreditRepository {
             }
         }
 
+        publishTradeOrMarkFail(userId, creditOrderEntity.getOrderId(), taskEntity);
+    }
+
+    private UserCreditAccount buildAccountRequest(String userId, CreditAccountEntity creditAccountEntity) {
+        UserCreditAccount userCreditAccountReq = new UserCreditAccount();
+        userCreditAccountReq.setUserId(userId);
+        userCreditAccountReq.setTotalAmount(creditAccountEntity.getAdjustAmount());
+        // 知识；仓储往上有业务语义，仓储往下到 dao 操作是没有业务语义的。所以不用在乎这块使用的字段名称，直接用持久化对象即可。
+        userCreditAccountReq.setAvailableAmount(creditAccountEntity.getAdjustAmount());
+        userCreditAccountReq.setAccountStatus(AccountStatusVO.open.getCode());
+        return userCreditAccountReq;
+    }
+
+    private UserCreditOrder buildOrderRequest(CreditOrderEntity creditOrderEntity) {
+        UserCreditOrder userCreditOrderReq = new UserCreditOrder();
+        userCreditOrderReq.setUserId(creditOrderEntity.getUserId());
+        userCreditOrderReq.setOrderId(creditOrderEntity.getOrderId());
+        userCreditOrderReq.setTradeName(creditOrderEntity.getTradeName().getName());
+        userCreditOrderReq.setTradeType(creditOrderEntity.getTradeType().getCode());
+        userCreditOrderReq.setTradeAmount(creditOrderEntity.getTradeAmount());
+        userCreditOrderReq.setOutBusinessNo(creditOrderEntity.getOutBusinessNo());
+        return userCreditOrderReq;
+    }
+
+    /**
+     * 事务内核：条件授予的开始／拒绝／成功，账户 upsert，订单落库，Outbox 任务写入。
+     * 返回 0 表示条件拒绝（拒绝凭据已独立提交）；抛出异常表示整体回滚。
+     */
+    private Integer applyTradeInTransaction(TransactionStatus status, String userId, CreditOrderEntity creditOrderEntity,
+                                            UserCreditAccount userCreditAccountReq, UserCreditOrder userCreditOrderReq,
+                                            TaskEntity taskEntity, CreditGrantCommand grantCommand) {
+        try {
+            if (grantCommand != null) {
+                creditGrantOperationPort.begin(userId, grantCommand,
+                        creditOrderEntity.getOutBusinessNo(), creditOrderEntity.getTradeAmount());
+            }
+            // 1. 保存账户积分
+            UserCreditAccount userCreditAccount = userCreditAccountDao.queryUserCreditAccount(userCreditAccountReq);
+            if (null == userCreditAccount) {
+                if (userCreditAccountReq.getAvailableAmount().signum() < 0) {
+                    status.setRollbackOnly();
+                    throw new AppException(ResponseCode.USER_CREDIT_ACCOUNT_NO_AVAILABLE_AMOUNT.getCode(), "积分账户不存在，不能直接扣减");
+                }
+                userCreditAccountDao.insert(userCreditAccountReq);
+            } else {
+                if (!AccountStatusVO.open.getCode().equals(userCreditAccount.getAccountStatus())) {
+                    if (grantCommand != null) {
+                        creditGrantOperationPort.reject(userId, grantCommand,
+                                ResponseCode.UN_ERROR.getCode(), "积分账户已冻结，本次奖励未授予");
+                        return 0;
+                    }
+                    status.setRollbackOnly();
+                    throw new AppException(ResponseCode.UN_ERROR.getCode(), "积分账户已冻结");
+                }
+                BigDecimal availableAmount = userCreditAccountReq.getAvailableAmount();
+                if (availableAmount.compareTo(BigDecimal.ZERO) >= 0) {
+                    int addCount = grantCommand != null && grantCommand.getEligibleHoldingBelow() != null
+                            ? creditGrantOperationPort.grantEligible(userId, availableAmount,
+                                grantCommand.getEligibleHoldingBelow())
+                            : userCreditAccountDao.updateAddAmount(userCreditAccountReq);
+                    if (addCount != 1) {
+                        if (grantCommand != null) {
+                            creditGrantOperationPort.reject(userId, grantCommand,
+                                    ResponseCode.ILLEGAL_PARAMETER.getCode(), "当前余额不符合奖励领取条件");
+                            return 0;
+                        }
+                        status.setRollbackOnly();
+                        throw new AppException(ResponseCode.UN_ERROR.getCode(), "积分账户状态已变更");
+                    }
+                } else {
+                    int subtractionCount = userCreditAccountDao.updateSubtractionAmount(userCreditAccountReq);
+                    if (1 != subtractionCount) {
+                        status.setRollbackOnly();
+                        throw new AppException(ResponseCode.USER_CREDIT_ACCOUNT_NO_AVAILABLE_AMOUNT.getCode(), ResponseCode.USER_CREDIT_ACCOUNT_NO_AVAILABLE_AMOUNT.getInfo());
+                    }
+                }
+            }
+            // 2. 保存账户订单
+            userCreditOrderDao.insert(userCreditOrderReq);
+            // 3. 写入任务
+            creditTradeTaskOutboxPort.insert(taskEntity);
+            if (grantCommand != null) {
+                creditGrantOperationPort.succeed(userId, grantCommand, creditOrderEntity.getOrderId());
+            }
+        } catch (DuplicateKeyException e) {
+            status.setRollbackOnly();
+            log.warn("调整账户积分额度唯一索引冲突，幂等返回 userId:{} orderId:{} outBusinessNo:{}", userId, creditOrderEntity.getOrderId(), creditOrderEntity.getOutBusinessNo());
+            throw new AppException(ResponseCode.INDEX_DUP.getCode(), ResponseCode.INDEX_DUP.getInfo());
+        } catch (Exception e) {
+            status.setRollbackOnly();
+            log.error("调整账户积分额度失败 userId:{} orderId:{}", userId, creditOrderEntity.getOrderId(), e);
+            throw e;
+        }
+        return 1;
+    }
+
+    /** 事务外发布交易消息；失败只标记任务待补偿，不影响已提交的账务。 */
+    private void publishTradeOrMarkFail(String userId, String orderId, TaskEntity taskEntity) {
         // A typed asset finish may own an outer user-local transaction. Its
         // credit order and Outbox join that transaction; the job publishes only
         // after commit, never while the reservation receipt is still uncommitted.
@@ -183,7 +205,7 @@ public class CreditRepository implements ICreditRepository {
             // 更新数据库记录，task 任务表
             dbRouter.doRouter(userId);
             creditTradeTaskOutboxPort.markSendMessageCompleted(taskEntity);
-            log.info("调整账户积分记录，发送MQ消息完成 userId: {} orderId:{} topic: {}", userId, creditOrderEntity.getOrderId(), taskEntity.getTopic());
+            log.info("调整账户积分记录，发送MQ消息完成 userId: {} orderId:{} topic: {}", userId, orderId, taskEntity.getTopic());
         } catch (Exception e) {
             log.error("调整账户积分记录，发送MQ消息失败 userId: {} topic: {}", userId, taskEntity.getTopic());
             dbRouter.doRouter(userId);
@@ -191,7 +213,6 @@ public class CreditRepository implements ICreditRepository {
         } finally {
             dbRouter.clear();
         }
-
     }
 
     @Override
