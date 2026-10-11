@@ -48,6 +48,23 @@ ADMIN_TOKEN="$(printf '%s' "$ADMIN_LOGIN" | json_field "d['data']['token']")"
 ACTIVITY_ID="$(resolve_stage_activity_id "$BASE_URL" "$CHANNEL" "$SOURCE")"
 [ "$ACTIVITY_ID" = "100401" ] || fail "expected staged activity 100401, got $ACTIVITY_ID"
 
+# Fixture：演示活动的起止时间是静态种子数据，日期一过就会以 ERR_BIZ_004
+# 「非活动日期范围」阻塞闭环。这里按当前时间重新装配窗口，使 E2E 与
+# acceptance 对任意执行日期保持可复现；不修改冻结的 V 系列 SQL。
+mysql_query "UPDATE big_market.raffle_activity
+  SET begin_date_time=DATE_SUB(NOW(), INTERVAL 1 DAY),
+      end_date_time=DATE_ADD(NOW(), INTERVAL 10 YEAR),
+      state='open'
+  WHERE activity_id=${ACTIVITY_ID};" >/dev/null || true
+# 活动实体是 Redis cache-aside（ActivityQuerySupport），历史上失败尝试会把旧日期
+# 缓存在 account/market 共享的 Redis 中；装配窗口后必须同时失效缓存。
+REDIS_CONTAINER="${REDIS_CONTAINER:-redis}"
+docker exec "$REDIS_CONTAINER" redis-cli DEL "big_market_activity_key_${ACTIVITY_ID}" >/dev/null || true
+window_check="$(mysql_query "SELECT COUNT(*) FROM big_market.raffle_activity
+  WHERE activity_id=${ACTIVITY_ID} AND state='open'
+    AND begin_date_time<=NOW() AND end_date_time>=NOW();")"
+[ "${window_check:-0}" = "1" ] || fail "failed to arm demo activity window (activity=$ACTIVITY_ID)"
+
 ARMORY="$(curl -fsS "$API/raffle/activity/armory?activityId=$ACTIVITY_ID" \
   -H "Authorization: Bearer $ADMIN_TOKEN")"
 [ "$(printf '%s' "$ARMORY" | json_field "d['code']")" = "0000" ] || fail "activity armory failed: $ARMORY"
