@@ -1,7 +1,7 @@
 package com.dyx.market.infrastructure.config;
 
 import com.dyx.market.middleware.db.router.config.DBRouterAutoConfiguration;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 import org.mybatis.spring.SqlSessionTemplate;
 import org.mybatis.spring.boot.autoconfigure.MybatisAutoConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigurations;

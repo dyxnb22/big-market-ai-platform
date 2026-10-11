@@ -4,8 +4,8 @@ import com.dyx.market.auth.user.JdbcAuthUserRepository;
 import com.dyx.market.domain.auth.service.AuthSession;
 import com.dyx.market.types.exception.AppException;
 import org.h2.jdbcx.JdbcDataSource;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
@@ -18,7 +18,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 /** Real SQL identity and Key persistence; no plaintext is kept for repeat creation. */
 public class ApiKeyApplicationServiceTest {
@@ -27,7 +27,7 @@ public class ApiKeyApplicationServiceTest {
     private ApiKeyApplicationService keys;
     private AuthSession actor;
 
-    @Before public void database() {
+    @BeforeEach public void database() {
         JdbcDataSource source=new JdbcDataSource();
         source.setURL("jdbc:h2:mem:keys_"+UUID.randomUUID()+";MODE=MySQL;DB_CLOSE_DELAY=-1;LOCK_TIMEOUT=10000");
         new ResourceDatabasePopulator(new ClassPathResource("auth-schema.sql")).execute(source);

@@ -1,5 +1,6 @@
 package com.dyx.market.market.reward;
 
+import com.dyx.market.types.util.JsonUtils;
 import com.dyx.market.domain.rebate.event.SendRebateMessageEvent;
 import com.dyx.market.domain.reward.model.RewardGrantMessage;
 import com.dyx.market.infrastructure.adapter.port.LocalCalendarSignSnapshotPort;
@@ -12,9 +13,9 @@ import com.dyx.market.middleware.db.router.DBContextHolder;
 import com.dyx.market.middleware.db.router.plugin.DynamicTableNamePlugin;
 import com.dyx.market.middleware.db.router.strategy.IDBRouterStrategy;
 import org.h2.jdbcx.JdbcDataSource;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.mybatis.spring.SqlSessionFactoryBean;
 import org.mybatis.spring.SqlSessionTemplate;
 import org.springframework.core.io.ClassPathResource;
@@ -31,7 +32,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
 
@@ -45,7 +46,7 @@ public class CalendarSignSnapshotTransactionTest {
     private JdbcTemplate jdbc;
     private RewardRepository rewards;
 
-    @Before public void database() throws Exception {
+    @BeforeEach public void database() throws Exception {
         var source = new JdbcDataSource();
         source.setURL("jdbc:h2:mem:sign_snapshot_" + UUID.randomUUID()
                 + ";MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1");
@@ -84,7 +85,7 @@ public class CalendarSignSnapshotTransactionTest {
 
     private void ddl(String original, String table) {
         var matcher = Pattern.compile("(?is)CREATE TABLE(?: IF NOT EXISTS)? `" + table + "` \\(.*?\\) ENGINE=.*?;").matcher(original);
-        assertTrue("Frozen Docker DDL includes " + table, matcher.find());
+        assertTrue(matcher.find(), "Frozen Docker DDL includes " + table);
         String ddl = matcher.group().replaceFirst("(?is)\\) ENGINE=.*?;", ")")
                 .replaceAll("(?i)\\s+COMMENT\\s+'[^']*'", "")
                 .replaceAll("(?i)\\s+unsigned| CHARACTER SET \\w+| COLLATE \\w+", "")
@@ -131,10 +132,10 @@ public class CalendarSignSnapshotTransactionTest {
         assertEquals(1, topic(RewardGrantMessage.TOPIC));
         assertEquals(1, topic("send_rebate"));
         String skuMessage = jdbc.queryForObject("SELECT message FROM task WHERE topic='send_rebate'", String.class);
-        var data = com.alibaba.fastjson.JSON.parseObject(skuMessage).getJSONObject("data");
-        assertEquals("sku", data.getString("rebateType"));
-        assertEquals("9901", data.getString("rebateConfig"));
-        assertEquals(USER + "_sku_" + DAY, data.getString("bizId"));
+        var data = JsonUtils.parseTree(skuMessage).path("data");
+        assertEquals("sku", JsonUtils.text(data, "rebateType"));
+        assertEquals("9901", JsonUtils.text(data, "rebateConfig"));
+        assertEquals(USER + "_sku_" + DAY, JsonUtils.text(data, "bizId"));
         rewards.stageDispatch(claim);
         assertEquals(1, topic("send_rebate"));
         assertEquals(1, topic(RewardGrantMessage.TOPIC));
@@ -186,9 +187,9 @@ public class CalendarSignSnapshotTransactionTest {
         assertEquals(1, topic("send_rebate"));
         assertEquals(2, topic(RewardGrantMessage.TOPIC));
         var operations = jdbc.queryForList("SELECT message FROM task WHERE topic=? ORDER BY id", String.class, RewardGrantMessage.TOPIC)
-                .stream().map(message -> com.alibaba.fastjson.JSON.parseObject(message).getJSONObject("data").getString("operationId")).toList();
+                .stream().map(message -> JsonUtils.text(JsonUtils.parseTree(message).path("data"), "operationId")).toList();
         assertEquals(List.of(claim.getOperationId(), retry.getOperationId()), operations);
     }
 
-    @After public void clearRouter() { DBContextHolder.clear(); }
+    @AfterEach public void clearRouter() { DBContextHolder.clear(); }
 }

@@ -9,12 +9,12 @@ import com.dyx.market.domain.credit.service.ICreditAdjustService;
 import com.dyx.market.trigger.api.dto.CreditRewardGrantRequestDTO;
 import com.dyx.market.trigger.api.support.RewardGrantCommands;
 import com.dyx.market.types.exception.AppException;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
 import java.math.BigDecimal;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 public class AccountPoolRewardGrantTest {

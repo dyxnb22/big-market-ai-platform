@@ -5,15 +5,15 @@ import com.dyx.market.infrastructure.dao.po.UserAwardRecord;
 import com.dyx.market.middleware.db.router.DBContextHolder;
 import com.dyx.market.middleware.db.router.config.DBRouterProperties;
 import com.dyx.market.middleware.db.router.strategy.HashDBRouterStrategy;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
 import java.util.List;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
@@ -22,7 +22,7 @@ public class RewardEligibilityRoutingTest {
     private RewardApplicationService application;
     private IUserAwardRecordDao records;
 
-    @Before public void setUp() {
+    @BeforeEach public void setUp() {
         var properties = new DBRouterProperties();
         properties.setDbCount(2);
         properties.setTbCount(4);
@@ -36,7 +36,7 @@ public class RewardEligibilityRoutingTest {
         DBContextHolder.clear();
     }
 
-    @After public void clearRouting() { DBContextHolder.clear(); }
+    @AfterEach public void clearRouting() { DBContextHolder.clear(); }
 
     @Test public void usersOnDifferentDatabasesReadTheirOwnFactsAndRestoreTheCallerRoute() {
         when(records.queryUserAwardRecordListByUserId(any())).thenAnswer(invocation -> {

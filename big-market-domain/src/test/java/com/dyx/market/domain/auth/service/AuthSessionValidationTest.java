@@ -1,19 +1,19 @@
 package com.dyx.market.domain.auth.service;
 
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class AuthSessionValidationTest {
     private AuthService auth;
     private final AtomicReference<AuthSession> current=new AtomicReference<>();
     private InMemoryTokenRevocationService revoked;
 
-    @Before public void setUp() {
+    @BeforeEach public void setUp() {
         current.set(session("account-id","active",1,true));
         auth=new AuthService("session-fixture-secret-at-least-32-bytes");
         revoked=new InMemoryTokenRevocationService();

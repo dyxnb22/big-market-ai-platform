@@ -9,14 +9,14 @@ import com.dyx.market.middleware.db.router.strategy.IDBRouterStrategy;
 import com.dyx.market.trigger.adapter.IAccountCreditWriteAdapter;
 import com.dyx.market.types.enums.ResponseCode;
 import com.dyx.market.types.exception.AppException;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.redisson.api.RedissonClient;
 
 import java.math.BigDecimal;
 
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
@@ -38,7 +38,7 @@ public class CreditPayDeliveryReconcileJobTest {
     private IRedisService redisService;
     private IDBRouterStrategy dbRouter;
 
-    @Before
+    @BeforeEach
     public void setUp() throws Exception {
         job = new CreditPayDeliveryReconcileJob();
         accountCreditWriteAdapter = mock(IAccountCreditWriteAdapter.class);

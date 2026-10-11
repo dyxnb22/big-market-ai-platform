@@ -6,22 +6,22 @@ import com.dyx.market.message.job.config.MessageJobLocalAccountReadAdapter;
 import com.dyx.market.message.job.config.OutboxSchemaValidator;
 import com.dyx.market.trigger.adapter.IAccountReadAdapter;
 import com.dyx.market.trigger.application.ChatCreditApplicationService;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.Test;
 import org.redisson.api.RedissonClient;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.junit4.SpringRunner;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.test.context.junit.jupiter.SpringExtension;
 
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertSame;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 
 /**
  * BM-002：message-job-service 完整 Spring 上下文必须加载 ChatCredit 对账 Bean。
  */
-@RunWith(SpringRunner.class)
+@ExtendWith(SpringExtension.class)
 @SpringBootTest(classes = MessageJobServiceApplication.class)
 @ActiveProfiles("test")
 public class MessageJobServiceApplicationContextTest {

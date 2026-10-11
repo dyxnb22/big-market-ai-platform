@@ -1,9 +1,9 @@
 package com.dyx.market.chatbot.invocation;
 
 import com.dyx.market.chatbot.provider.AiProviderAdapter;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 import java.math.BigDecimal;
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class ModelMeteringTest {
     private static BigDecimal number(String value) { return new BigDecimal(value); }

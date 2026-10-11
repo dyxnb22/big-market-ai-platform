@@ -2,10 +2,10 @@ package com.dyx.market.trigger.application;
 
 import com.dyx.market.types.enums.ResponseCode;
 import com.dyx.market.types.exception.AppException;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * GOV-C03：send_rebate 重放、INDEX_DUP（以及 SKU 库存重复处理）对消费者都应是无害的。

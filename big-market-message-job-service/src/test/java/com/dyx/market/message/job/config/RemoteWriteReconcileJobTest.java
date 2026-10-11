@@ -7,12 +7,12 @@ import com.dyx.market.trigger.api.IAccountQuotaService;
 import com.dyx.market.trigger.api.response.Response;
 import com.dyx.market.types.common.RemoteWriteOperations;
 import com.dyx.market.types.enums.ResponseCode;
-import org.junit.Before;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.junit.MockitoJUnitRunner;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.redisson.api.RLock;
 import org.redisson.api.RedissonClient;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -23,7 +23,7 @@ import java.util.concurrent.TimeUnit;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
-@RunWith(MockitoJUnitRunner.class)
+@ExtendWith(MockitoExtension.class)
 public class RemoteWriteReconcileJobTest {
 
     @Mock
@@ -42,7 +42,7 @@ public class RemoteWriteReconcileJobTest {
     @InjectMocks
     private RemoteWriteReconcileJob job;
 
-    @Before
+    @BeforeEach
     public void setUp() {
         ReflectionTestUtils.setField(job, "maxRetries", 5);
         ReflectionTestUtils.setField(job, "scanLimit", 50);

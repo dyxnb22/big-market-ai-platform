@@ -11,9 +11,9 @@ import com.dyx.market.middleware.db.router.DBContextHolder;
 import com.dyx.market.middleware.db.router.plugin.DynamicTableNamePlugin;
 import com.dyx.market.middleware.db.router.strategy.IDBRouterStrategy;
 import org.h2.jdbcx.JdbcDataSource;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.mybatis.spring.SqlSessionFactoryBean;
 import org.mybatis.spring.SqlSessionTemplate;
 import org.springframework.core.io.ByteArrayResource;
@@ -33,7 +33,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
 
@@ -47,7 +47,7 @@ public class QuotaCancellationLedgerTest {
     private ActivityQuotaLedgerSupport support;
     private String month, day;
 
-    @Before public void database() throws Exception {
+    @BeforeEach public void database() throws Exception {
         var source = new JdbcDataSource();
         source.setURL("jdbc:h2:mem:quota_cancel_" + UUID.randomUUID()
                 + ";MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1;LOCK_TIMEOUT=10000;NON_KEYWORDS=MONTH,DAY");
@@ -92,7 +92,7 @@ public class QuotaCancellationLedgerTest {
 
     private void ddl(String original, String table) {
         var matcher = Pattern.compile("(?is)CREATE TABLE(?: IF NOT EXISTS)? `" + table + "` \\(.*?\\) ENGINE=.*?;").matcher(original);
-        assertTrue("Frozen Docker DDL includes " + table, matcher.find());
+        assertTrue(matcher.find(), "Frozen Docker DDL includes " + table);
         String ddl = matcher.group().replaceFirst("(?is)\\) ENGINE=.*?;", ")")
                 .replaceAll("(?i)\\s+COMMENT\\s+'[^']*'", "")
                 .replaceAll("(?i)\\s+unsigned", "")
@@ -181,5 +181,5 @@ public class QuotaCancellationLedgerTest {
             assertEquals(1, number("SELECT COUNT(*) FROM raffle_quota_decrement_ledger_000 WHERE user_id=? AND activity_id=?"));
         } finally { workers.shutdownNow(); workers.awaitTermination(5, TimeUnit.SECONDS); }
     }
-    @After public void clearRouter() { DBContextHolder.clear(); }
+    @AfterEach public void clearRouter() { DBContextHolder.clear(); }
 }

@@ -1,8 +1,8 @@
 package com.dyx.market.domain.auth.service;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * InMemoryTokenRevocationService 单元测试，校验 Token 吊销的基本生命周期。
@@ -17,12 +17,12 @@ public class TokenRevocationServiceTest {
         String jti2 = "test-jti-002";
         long futureExpiry = System.currentTimeMillis() + 60_000L;
 
-        assertFalse("jti should not be revoked initially", svc.isRevoked(jti1));
+        assertFalse(svc.isRevoked(jti1), "jti should not be revoked initially");
 
         svc.revoke(jti1, futureExpiry);
-        assertTrue("jti should be revoked after revoke()", svc.isRevoked(jti1));
-        assertFalse("other jti should not be affected", svc.isRevoked(jti2));
-        assertEquals("size should be 1", 1, svc.size());
+        assertTrue(svc.isRevoked(jti1), "jti should be revoked after revoke()");
+        assertFalse(svc.isRevoked(jti2), "other jti should not be affected");
+        assertEquals(1, svc.size(), "size should be 1");
     }
 
     @Test
@@ -34,7 +34,7 @@ public class TokenRevocationServiceTest {
 
         svc.revoke(jti, futureExpiry);
         svc.revoke(jti, futureExpiry);
-        assertTrue("jti should still be revoked after duplicate revoke()", svc.isRevoked(jti));
+        assertTrue(svc.isRevoked(jti), "jti should still be revoked after duplicate revoke()");
     }
 
     @Test
@@ -45,7 +45,7 @@ public class TokenRevocationServiceTest {
         long pastExpiry = System.currentTimeMillis() - 1_000L;
 
         svc.revoke(jti, pastExpiry);
-        assertFalse("expired token should not be considered revoked", svc.isRevoked(jti));
+        assertFalse(svc.isRevoked(jti), "expired token should not be considered revoked");
     }
 
     @Test
@@ -57,9 +57,9 @@ public class TokenRevocationServiceTest {
             svc.revoke("jti-" + i, future);
         }
 
-        assertEquals("size should be 10", 10, svc.size());
+        assertEquals(10, svc.size(), "size should be 10");
         for (int i = 0; i < 10; i++) {
-            assertTrue("jti-" + i + " should be revoked", svc.isRevoked("jti-" + i));
+            assertTrue(svc.isRevoked("jti-" + i), "jti-" + i + " should be revoked");
         }
     }
 
@@ -72,6 +72,6 @@ public class TokenRevocationServiceTest {
 
         svc.revoke(jti, pastExpiry);
         svc.isRevoked(jti); // 访问时触发过期条目淘汰。
-        assertEquals("size should be 0 after expired entry evicted", 0, svc.size());
+        assertEquals(0, svc.size(), "size should be 0 after expired entry evicted");
     }
 }

@@ -16,8 +16,8 @@ import com.dyx.market.trigger.api.dto.CreditRewardGrantReceiptResponseDTO;
 import com.dyx.market.trigger.api.response.Response;
 import com.dyx.market.trigger.api.support.RewardGrantCommands;
 import com.dyx.market.types.exception.AppException;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
@@ -34,7 +34,7 @@ import java.util.*;
 import java.util.concurrent.*;
 import java.util.regex.Pattern;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.mockito.ArgumentMatchers.*;
 
@@ -48,7 +48,7 @@ public class ActivityPoolRepositoryTest {
     private JdbcTemplate routed;
     private ActivityPool pool;
 
-    @Before public void setup() throws Exception {
+    @BeforeEach public void setup() throws Exception {
         Map<Object, Object> sources = new HashMap<>();
         String run = UUID.randomUUID().toString();
         for (String key : List.of("00", "01", "02")) {
@@ -84,7 +84,7 @@ public class ActivityPoolRepositoryTest {
         String text = Files.readString(Path.of("..", "docs", "dev-ops", "mysql", "sql", file));
         for (String table : tables) {
             var m = Pattern.compile("CREATE TABLE(?: IF NOT EXISTS)? `" + table + "` \\([\\s\\S]*?\\) ENGINE=[^;]*;", Pattern.CASE_INSENSITIVE).matcher(text);
-            assertTrue("DDL missing for " + table, m.find());
+            assertTrue(m.find(), "DDL missing for " + table);
             String sql = m.group().replaceAll("(?i)\\) ENGINE=[\\s\\S]*", ")")
                     .replaceAll("(?i) CHARACTER SET \\w+| COLLATE \\w+| UNSIGNED", "")
                     .replaceAll("(?i) COMMENT '[^']*'", "")

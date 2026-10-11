@@ -8,15 +8,15 @@ import com.dyx.market.domain.strategy.repository.IStrategyRepository;
 import com.dyx.market.domain.strategy.service.armory.IStrategyDispatch;
 import com.dyx.market.domain.strategy.service.rule.chain.factory.DefaultChainFactory;
 import com.dyx.market.domain.strategy.service.rule.tree.factory.DefaultTreeFactory;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.util.Date;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -34,7 +34,7 @@ public class AbstractRaffleStrategyTakeoverStockTest {
 
     private IStrategyRepository repository;
 
-    @Before
+    @BeforeEach
     public void setUp() {
         repository = mock(IStrategyRepository.class);
         when(repository.queryStrategyAwardEntity(eq(STRATEGY_ID), eq(TAKEOVER_AWARD_ID)))
@@ -109,7 +109,7 @@ public class AbstractRaffleStrategyTakeoverStockTest {
                 .endDateTime(new Date(System.currentTimeMillis() + 86_400_000L))
                 .build());
 
-        assertEquals("chain takeover must still invoke raffleLogicTree", 1, treeCalls.get());
+        assertEquals(1, treeCalls.get(), "chain takeover must still invoke raffleLogicTree");
         assertEquals(TAKEOVER_AWARD_ID, treeAwardId.get());
         assertEquals(ORDER_ID, treeOrderId.get());
         assertEquals(TAKEOVER_AWARD_ID, result.getAwardId());

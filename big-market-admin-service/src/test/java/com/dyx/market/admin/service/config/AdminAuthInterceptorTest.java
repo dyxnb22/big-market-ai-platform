@@ -2,11 +2,11 @@ package com.dyx.market.admin.service.config;
 
 import com.dyx.market.domain.auth.service.AuthSession;
 import com.dyx.market.domain.auth.service.IAuthService;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import java.util.Set;
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 public class AdminAuthInterceptorTest {

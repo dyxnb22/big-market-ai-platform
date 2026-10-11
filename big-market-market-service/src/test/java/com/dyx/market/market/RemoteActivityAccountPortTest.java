@@ -7,13 +7,13 @@ import com.dyx.market.trigger.api.IAccountQuotaService;
 import com.dyx.market.trigger.api.dto.AccountQuotaDecrementRequestDTO;
 import com.dyx.market.types.common.RemoteWriteOperations;
 import com.dyx.market.types.exception.AppException;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.Test;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.junit.MockitoJUnitRunner;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.junit.jupiter.MockitoExtension;
 
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
@@ -21,7 +21,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.when;
 
 /** 确保 UNKNOWN 远程回滚会持久化，而不是只记录日志后丢失。 */
-@RunWith(MockitoJUnitRunner.class)
+@ExtendWith(MockitoExtension.class)
 public class RemoteActivityAccountPortTest {
 
     @Mock

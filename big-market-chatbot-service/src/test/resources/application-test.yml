@@ -36,6 +36,9 @@ dubbo:
     subscribe: false
     check: false
     address: ${DUBBO_REGISTRY_ADDRESS:nacos://127.0.0.1:8848}
+    # 与 account 一致：把 Nacos 从配置/元数据中心角色上解绑，Context 测试可离线运行。
+    use-as-config-center: false
+    use-as-metadata-center: false
   consumer:
     check: false
   application:

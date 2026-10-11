@@ -7,9 +7,9 @@ import com.dyx.market.trigger.api.dto.EntitlementReceiptDTO;
 import com.dyx.market.types.exception.AppException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.h2.jdbcx.JdbcDataSource;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -17,7 +17,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.util.Map;
 import java.util.UUID;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
@@ -30,7 +30,7 @@ public class SupportGrantBoundaryTest {
     private SupportService support;
     private EntitlementGateway account;
 
-    @Before public void database() {
+    @BeforeEach public void database() {
         var source = new JdbcDataSource();
         source.setURL("jdbc:h2:mem:support_boundary_" + UUID.randomUUID()
                 + ";MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1");
@@ -54,7 +54,7 @@ public class SupportGrantBoundaryTest {
         support = new SupportService(store, account);
     }
 
-    @After public void clearRoute() { DBContextHolder.clear(); }
+    @AfterEach public void clearRoute() { DBContextHolder.clear(); }
 
     @SuppressWarnings("unchecked")
     private Map<String, Object> approveOriginal() {

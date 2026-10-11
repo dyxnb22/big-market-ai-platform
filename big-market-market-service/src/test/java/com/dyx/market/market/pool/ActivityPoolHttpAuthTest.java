@@ -3,7 +3,7 @@ package com.dyx.market.market.pool;
 import com.dyx.market.domain.auth.service.AdminAccessService;
 import com.dyx.market.market.config.OperationalAuthInterceptor;
 import com.dyx.market.trigger.support.AuthenticatedUserSupport;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import static org.mockito.Mockito.*;
 import static org.mockito.ArgumentMatchers.*;

@@ -10,10 +10,10 @@ import com.dyx.market.domain.strategy.model.valobj.StrategyAwardStockKeyVO;
 import com.dyx.market.domain.strategy.repository.IStrategyRepository;
 import com.dyx.market.types.enums.ResponseCode;
 import com.dyx.market.types.exception.AppException;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import java.util.Date;
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.mockito.ArgumentMatchers.*;
 
@@ -28,7 +28,7 @@ public class RafflePoolDrawTest {
     private UserRaffleOrderEntity order;
     private ActivityDrawRequestEntity request;
     private RaffleAwardEntity prize;
-    @Before public void setup() throws Exception {
+    @BeforeEach public void setup() throws Exception {
         application = new RaffleApplicationService(); pools = mock(IActivityPrizePoolPort.class);
         partake = mock(IRaffleActivityPartakeService.class); decisions = mock(IStrategyDecisionPort.class);
         awards = mock(IAwardFulfillmentPort.class); stocks = mock(IStrategyRepository.class); accounts = mock(IActivityAccountPort.class);

@@ -5,9 +5,9 @@ import com.dyx.market.middleware.db.router.DBContextHolder;
 import com.dyx.market.middleware.db.router.strategy.IDBRouterStrategy;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.h2.jdbcx.JdbcDataSource;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.lookup.AbstractRoutingDataSource;
@@ -20,7 +20,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.*;
 
@@ -36,7 +36,7 @@ public class PlatformMetricsContractTest {
     private long from;
     private long until;
 
-    @Before public void database() {
+    @BeforeEach public void database() {
         Map<Object, Object> sources = new HashMap<>();
         for (int db = 0; db <= 2; db++) {
             var source = new JdbcDataSource();
@@ -81,7 +81,7 @@ public class PlatformMetricsContractTest {
         from = until - 3_600_000;
     }
 
-    @After public void clearRoute() { DBContextHolder.clear(); }
+    @AfterEach public void clearRoute() { DBContextHolder.clear(); }
 
     // H2's MySQL mode lacks these JSON functions. These adapters only extract
     // stored JSON metadata; all cohort selection, cost SQL and aggregation remain production code.

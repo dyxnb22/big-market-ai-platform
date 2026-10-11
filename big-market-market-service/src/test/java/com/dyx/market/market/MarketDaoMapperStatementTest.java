@@ -1,6 +1,6 @@
 package com.dyx.market.market;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.io.InputStream;
 import java.lang.reflect.Method;
@@ -9,8 +9,8 @@ import java.util.Scanner;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import static org.junit.Assert.assertTrue;
-import static org.junit.Assert.fail;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 /**
  * NR-003: DAO 接口方法必须在 market-service Mapper XML 中有对应 statement。
@@ -26,8 +26,7 @@ public class MarketDaoMapperStatementTest {
       if (method.getDeclaringClass() == Object.class) {
         continue;
       }
-      assertTrue("missing statement for " + method.getName(),
-          xml.contains("id=\"" + method.getName() + "\""));
+      assertTrue(xml.contains("id=\"" + method.getName() + "\""), "missing statement for " + method.getName());
     }
   }
 
@@ -38,8 +37,7 @@ public class MarketDaoMapperStatementTest {
       if (method.getDeclaringClass() == Object.class) {
         continue;
       }
-      assertTrue("missing statement for " + method.getName(),
-          xml.contains("id=\"" + method.getName() + "\""));
+      assertTrue(xml.contains("id=\"" + method.getName() + "\""), "missing statement for " + method.getName());
     }
   }
 
@@ -50,8 +48,7 @@ public class MarketDaoMapperStatementTest {
       if (method.getDeclaringClass() == Object.class) {
         continue;
       }
-      assertTrue("missing statement for " + method.getName(),
-          xml.contains("id=\"" + method.getName() + "\""));
+      assertTrue(xml.contains("id=\"" + method.getName() + "\""), "missing statement for " + method.getName());
     }
   }
 

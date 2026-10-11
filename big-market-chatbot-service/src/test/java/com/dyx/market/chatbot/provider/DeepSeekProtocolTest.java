@@ -1,7 +1,7 @@
 package com.dyx.market.chatbot.provider;
 
 import com.dyx.market.types.exception.AppException;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.web.reactive.function.client.ClientResponse;
@@ -12,7 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 /** Real WebClient codecs with a controlled transport; no external paid supplier credentials. */
 public class DeepSeekProtocolTest {

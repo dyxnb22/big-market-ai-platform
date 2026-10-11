@@ -1,8 +1,8 @@
 package com.dyx.market.types.security;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 import java.util.List;
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class SupplierResourceIdentityTest {
     @Test public void equivalentHttpsSpellingsShareOnePhysicalCredentialIdentity() {

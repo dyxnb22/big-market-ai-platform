@@ -8,9 +8,9 @@ import com.dyx.market.trigger.api.dto.AssetBalanceDTO;
 import com.dyx.market.trigger.api.dto.AssetReceiptDTO;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.h2.jdbcx.JdbcDataSource;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -19,7 +19,7 @@ import java.math.BigDecimal;
 import java.time.*;
 import java.util.Map;
 import java.util.UUID;
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
@@ -36,7 +36,7 @@ public class GameStartDayTest {
         public Instant instant(){return Instant.ofEpochMilli(millis);}
         public long millis(){return millis;}
     }
-    @Before public void setup(){
+    @BeforeEach public void setup(){
         var source=new JdbcDataSource();source.setURL("jdbc:h2:mem:game_day_"+UUID.randomUUID()+";MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1");
         jdbc=new JdbcTemplate(source);
         jdbc.execute("CREATE TABLE user_game_owner(user_id VARCHAR(32) PRIMARY KEY,active_game VARCHAR(64))");
@@ -60,7 +60,7 @@ public class GameStartDayTest {
         clock.millis=Instant.parse("2026-10-03T15:59:50Z").toEpochMilli();
         service=new GameService(store,assets,rewards,budgets,clock);ReflectionTestUtils.setField(service,"enabled",true);
     }
-    @After public void clear(){DBContextHolder.clear();}
+    @AfterEach public void clear(){DBContextHolder.clear();}
     @Test public void acceptedBeforeMidnightOccupiesOnlyTheActualStartDay(){
         var game=(Map<?,?>)service.start("alice",new GameService.Start("cross-midnight",false));
         assertEquals("RUNNING",game.get("state"));assertEquals("20261004",game.get("day_key"));

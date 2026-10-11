@@ -1,14 +1,14 @@
 package com.dyx.market.domain.auth.service;
 
 import com.sun.net.httpserver.HttpServer;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.atomic.AtomicInteger;
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 /** Auth internal HTTP contract over a real local server; no third party calls. */
 public class RemoteAuthSessionPolicyTest {
@@ -19,7 +19,7 @@ public class RemoteAuthSessionPolicyTest {
     private final AtomicInteger requests=new AtomicInteger();
     private String receivedHeader,receivedQuery;
 
-    @Before public void setUp() throws Exception {
+    @BeforeEach public void setUp() throws Exception {
         server=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
         body=snapshot("user-id","active",1);
         server.createContext("/api/v1/auth/internal/session",exchange->{
@@ -40,7 +40,7 @@ public class RemoteAuthSessionPolicyTest {
         policy.afterPropertiesSet();
     }
 
-    @After public void close() { if(server!=null) server.stop(0); }
+    @AfterEach public void close() { if(server!=null) server.stop(0); }
 
     @Test public void readsCurrentFactsOnEachRequestAndUsesOnlyTheInternalCredential() {
         assertEquals(1,policy.find("user-id").orElseThrow().sessionVersion());

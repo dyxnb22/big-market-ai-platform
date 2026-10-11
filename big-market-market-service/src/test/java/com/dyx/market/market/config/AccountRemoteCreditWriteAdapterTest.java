@@ -3,9 +3,9 @@ package com.dyx.market.market.config;
 import com.dyx.market.trigger.api.response.Response;
 import com.dyx.market.types.enums.RemoteWriteOutcome;
 import com.dyx.market.types.enums.ResponseCode;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 public class AccountRemoteCreditWriteAdapterTest {
 

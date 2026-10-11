@@ -12,15 +12,15 @@ import com.dyx.market.domain.strategy.model.entity.RaffleFactorEntity;
 import com.dyx.market.domain.strategy.model.valobj.StrategyAwardStockKeyVO;
 import com.dyx.market.domain.strategy.adapter.port.IStrategyStockConfirmCompensationPort;
 import com.dyx.market.domain.strategy.repository.IStrategyRepository;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
 import java.util.Date;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
-import static org.junit.Assert.fail;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
@@ -44,7 +44,7 @@ public class RaffleApplicationServiceStockRollbackTest {
     private IStrategyStockConfirmCompensationPort strategyStockConfirmCompensationPort;
     private RaffleApplicationService raffleApplicationService;
 
-    @Before
+    @BeforeEach
     public void setUp() throws Exception {
         partakeService = mock(IRaffleActivityPartakeService.class);
         strategyDecisionPort = mock(IStrategyDecisionPort.class);

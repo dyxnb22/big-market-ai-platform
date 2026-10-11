@@ -3,14 +3,14 @@ package com.dyx.market.market.reward;
 import com.dyx.market.infrastructure.dao.IUserAwardRecordDao;
 import com.dyx.market.middleware.db.router.DBContextHolder;
 import com.dyx.market.trigger.api.IAccountRewardGrantService;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
@@ -24,7 +24,7 @@ public class TaskProgressClaimBoundaryTest {
     private IAccountRewardGrantService account;
     private RewardRepository.Rule rule;
 
-    @Before public void setUp() throws Exception {
+    @BeforeEach public void setUp() throws Exception {
         db = new TaskProgressTestDatabase();
         progress = new TaskProgressRepository(db.source,db.router,db.transactions);
         var tasks = new TaskProgressApplicationService(progress);
@@ -41,7 +41,7 @@ public class TaskProgressClaimBoundaryTest {
         ReflectionTestUtils.setField(application,"storageEnabled",true);
         ReflectionTestUtils.setField(application,"admissionsEnabled",true);
     }
-    @After public void clearRoute() { DBContextHolder.clear(); }
+    @AfterEach public void clearRoute() { DBContextHolder.clear(); }
 
     @Test public void eventAndReadOnlyStatusCannotCreateAClaimOrReserveBudgetUntilManualSubmission() {
         db.fact("user1","000000000001",100401,TaskProgressRepositoryTest.TIME,"used");

@@ -4,9 +4,9 @@ import com.dyx.market.domain.reward.model.TaskProgressEvent;
 import com.dyx.market.middleware.db.router.DBContextHolder;
 import com.dyx.market.trigger.api.dto.TaskProgressEventDTO;
 import com.dyx.market.types.exception.AppException;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -15,18 +15,18 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class TaskProgressRepositoryTest {
     static final long TIME = 1780000000000L;
     private TaskProgressTestDatabase db;
     private TaskProgressRepository repository;
 
-    @Before public void setUp() throws Exception {
+    @BeforeEach public void setUp() throws Exception {
         db = new TaskProgressTestDatabase();
         repository = new TaskProgressRepository(db.source,db.router,db.transactions);
     }
-    @After public void clearRoute() { DBContextHolder.clear(); }
+    @AfterEach public void clearRoute() { DBContextHolder.clear(); }
     static TaskProgressEvent event(String user,String id,String order) {
         return TaskProgressEvent.builder().userId(user).eventId(id).orderId(order)
                 .eventType(TaskProgressEvent.RAFFLE_DRAW_COMPLETED).activityId(100401L)

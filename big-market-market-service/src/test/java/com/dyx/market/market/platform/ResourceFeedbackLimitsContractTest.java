@@ -6,9 +6,9 @@ import com.dyx.market.middleware.db.router.strategy.IDBRouterStrategy;
 import com.dyx.market.types.exception.AppException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.h2.jdbcx.JdbcDataSource;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -17,7 +17,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
 
 /**
@@ -32,7 +32,7 @@ public class ResourceFeedbackLimitsContractTest {
     private PlatformStore store;
     private ResourceFeedbackLimits limits;
 
-    @Before public void database() {
+    @BeforeEach public void database() {
         var source = new JdbcDataSource();
         source.setURL("jdbc:h2:mem:feedback_limits_contract_" + UUID.randomUUID()
                 + ";MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1;LOCK_TIMEOUT=10000");
@@ -46,7 +46,7 @@ public class ResourceFeedbackLimitsContractTest {
         limits = new ResourceFeedbackLimits(store);
     }
 
-    @After public void clearRoute() { DBContextHolder.clear(); }
+    @AfterEach public void clearRoute() { DBContextHolder.clear(); }
     private void policy(String type, String id, String total, String daily) {
         limits.publish("operator", new ResourceFeedbackLimits.Publication(type, id,
                 new BigDecimal(total), new BigDecimal(daily), 0, "Synthetic limit contract fixture"));

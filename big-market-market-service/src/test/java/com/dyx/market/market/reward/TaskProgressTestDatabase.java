@@ -19,7 +19,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Three physical H2 databases and the actual hash router; not a MySQL runtime claim. */
 class TaskProgressTestDatabase {
@@ -76,7 +76,7 @@ class TaskProgressTestDatabase {
         String text=Files.readString(Path.of("..","docs","dev-ops","mysql","sql",file));
         for (String table:tables) {
             var matcher=Pattern.compile("CREATE TABLE(?: IF NOT EXISTS)? `" + table + "` \\([\\s\\S]*?\\) ENGINE=[^;]*;",Pattern.CASE_INSENSITIVE).matcher(text);
-            assertTrue("DDL missing: " + table,matcher.find());
+            assertTrue(matcher.find(), "DDL missing: " + table);
             jdbc.execute(matcher.group().replaceAll("(?i)\\) ENGINE=[\\s\\S]*",")")
                     .replaceAll("(?i) CHARACTER SET \\w+| COLLATE \\w+| UNSIGNED","")
                     .replaceAll("(?i) COMMENT '[^']*'","")

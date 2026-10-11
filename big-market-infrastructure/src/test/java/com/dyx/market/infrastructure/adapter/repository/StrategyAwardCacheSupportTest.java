@@ -5,13 +5,15 @@ import com.dyx.market.infrastructure.dao.IStrategyAwardDao;
 import com.dyx.market.infrastructure.dao.IStrategyAwardStockDecrementLedgerDao;
 import com.dyx.market.infrastructure.dao.po.StrategyAwardStockDecrementLedger;
 import com.dyx.market.infrastructure.redis.IRedisService;
-import org.junit.Before;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.junit.MockitoJUnitRunner;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.transaction.TransactionStatus;
 import org.springframework.transaction.support.TransactionCallback;
@@ -21,14 +23,17 @@ import org.redisson.api.RBlockingQueue;
 import java.util.Date;
 import java.util.concurrent.TimeUnit;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 /**
  * G-01 / durable ledger: 预占失败回滚、确认入队、MySQL ledger 幂等。
  */
-@RunWith(MockitoJUnitRunner.class)
+// LENIENT：setUp 中的共享 stub 仅部分用例使用；JUnit4 MockitoJUnitRunner 为类级检查，
+// Jupiter 逐用例检查会误报 UnnecessaryStubbing，这里保持与迁移前等价的宽松语义。
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.LENIENT)
 public class StrategyAwardCacheSupportTest {
 
     private static final Long STRATEGY_ID = 100001L;
@@ -54,7 +59,7 @@ public class StrategyAwardCacheSupportTest {
 
     private String cacheKey;
 
-    @Before
+    @BeforeEach
     public void setUp() {
         cacheKey = com.dyx.market.types.common.Constants.RedisKey.STRATEGY_AWARD_COUNT_KEY
                 + STRATEGY_ID + com.dyx.market.types.common.Constants.UNDERLINE + AWARD_ID;
@@ -128,17 +133,14 @@ public class StrategyAwardCacheSupportTest {
         verify(redisService, never()).setNx(anyString(), anyLong(), any(TimeUnit.class));
     }
 
-    @Test(expected = RuntimeException.class)
+    @Test
     public void confirmReservation_offerFailure_doesNotSetDedupeKey() {
         StrategyAwardStockKeyVO reservation = buildReservation();
         when(redisService.isExists(DEDUPE_KEY)).thenReturn(false);
         when(redisService.getBlockingQueue(anyString())).thenThrow(new RuntimeException("redis down"));
 
-        try {
-            support.confirmReservation(reservation);
-        } finally {
-            verify(redisService, never()).setNx(anyString(), anyLong(), any(TimeUnit.class));
-        }
+        assertThrows(RuntimeException.class, () -> support.confirmReservation(reservation));
+        verify(redisService, never()).setNx(anyString(), anyLong(), any(TimeUnit.class));
     }
 
     @Test

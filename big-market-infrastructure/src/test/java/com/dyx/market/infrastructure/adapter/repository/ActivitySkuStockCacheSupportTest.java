@@ -5,12 +5,14 @@ import com.dyx.market.infrastructure.dao.IActivitySkuStockDecrementLedgerDao;
 import com.dyx.market.infrastructure.dao.IRaffleActivitySkuDao;
 import com.dyx.market.infrastructure.dao.po.ActivitySkuStockDecrementLedger;
 import com.dyx.market.infrastructure.redis.IRedisService;
-import org.junit.Before;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.junit.MockitoJUnitRunner;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.redisson.api.RBlockingQueue;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.transaction.TransactionStatus;
@@ -25,7 +27,10 @@ import static org.mockito.Mockito.*;
 /**
  * BM-008: SKU 队列落库按 lockSurplus + MySQL ledger 幂等。
  */
-@RunWith(MockitoJUnitRunner.class)
+// LENIENT：setUp 中的共享 stub 仅部分用例使用；JUnit4 MockitoJUnitRunner 为类级检查，
+// Jupiter 逐用例检查会误报 UnnecessaryStubbing，这里保持与迁移前等价的宽松语义。
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.LENIENT)
 public class ActivitySkuStockCacheSupportTest {
 
     private static final Long SKU = 9011L;
@@ -50,7 +55,7 @@ public class ActivitySkuStockCacheSupportTest {
     @SuppressWarnings("rawtypes")
     private RBlockingQueue blockingQueue;
 
-    @Before
+    @BeforeEach
     @SuppressWarnings("unchecked")
     public void setUp() {
         when(redisService.getBlockingQueue(anyString())).thenReturn(blockingQueue);

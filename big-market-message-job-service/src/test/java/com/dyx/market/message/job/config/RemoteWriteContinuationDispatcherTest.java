@@ -4,16 +4,16 @@ import com.dyx.market.domain.chat.adapter.repository.IChatCreditSessionRepositor
 import com.dyx.market.infrastructure.dao.po.PendingRemoteWriteTask;
 import com.dyx.market.trigger.application.CreditPayExchangeApplicationService;
 import com.dyx.market.types.common.RemoteWriteOperations;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.Test;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.junit.MockitoJUnitRunner;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.junit.jupiter.MockitoExtension;
 
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
-@RunWith(MockitoJUnitRunner.class)
+@ExtendWith(MockitoExtension.class)
 public class RemoteWriteContinuationDispatcherTest {
 
     @Mock

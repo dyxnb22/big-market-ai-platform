@@ -5,8 +5,8 @@ import com.dyx.market.domain.strategy.model.entity.StrategyAwardStockConfirmTask
 import com.dyx.market.domain.strategy.model.valobj.StrategyAwardStockKeyVO;
 import com.dyx.market.domain.strategy.repository.IStrategyRepository;
 import com.dyx.market.middleware.db.router.strategy.IDBRouterStrategy;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.redisson.api.RLock;
 import org.redisson.api.RedissonClient;
 
@@ -33,7 +33,7 @@ public class StrategyAwardStockConfirmJobTest {
     private RedissonClient redissonClient;
     private RLock lock;
 
-    @Before
+    @BeforeEach
     public void setUp() throws Exception {
         job = new StrategyAwardStockConfirmJob();
         compensationPort = mock(IStrategyStockConfirmCompensationPort.class);

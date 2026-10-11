@@ -1,10 +1,11 @@
 package com.dyx.market.domain.auth.service;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 import org.springframework.core.env.Environment;
 import org.springframework.mock.env.MockEnvironment;
 
-import static org.junit.Assert.fail;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.fail;
 
 public class DefaultCredentialGuardTest {
 
@@ -23,7 +24,7 @@ public class DefaultCredentialGuardTest {
         guard.afterPropertiesSet();
     }
 
-    @Test(expected = IllegalStateException.class)
+    @Test
     public void dockerPlusSecureRejectsDefaults() {
         MockEnvironment env = new MockEnvironment();
         env.setActiveProfiles("docker", "secure");
@@ -35,7 +36,7 @@ public class DefaultCredentialGuardTest {
                 "change-me-chat-internal-docker",
                 "default_token",
                 "");
-        guard.afterPropertiesSet();
+        assertThrows(IllegalStateException.class, guard::afterPropertiesSet);
     }
 
     @Test
@@ -53,7 +54,7 @@ public class DefaultCredentialGuardTest {
         guard.afterPropertiesSet();
     }
 
-    @Test(expected = IllegalStateException.class)
+    @Test
     public void secureRejectsStandaloneDemoUser() {
         MockEnvironment env = new MockEnvironment();
         env.setActiveProfiles("docker", "secure");
@@ -65,7 +66,7 @@ public class DefaultCredentialGuardTest {
                 "strong-chat-internal-token",
                 "strong-xxl-token",
                 "strong-gateway-token");
-        guard.afterPropertiesSet();
+        assertThrows(IllegalStateException.class, guard::afterPropertiesSet);
     }
 
     private static DefaultCredentialGuard newGuard(Environment env,

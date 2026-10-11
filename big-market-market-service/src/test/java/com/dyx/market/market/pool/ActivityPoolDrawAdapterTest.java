@@ -7,11 +7,11 @@ import com.dyx.market.domain.strategy.repository.IStrategyRepository;
 import com.dyx.market.market.reward.RewardRepository;
 import com.dyx.market.types.enums.ResponseCode;
 import com.dyx.market.types.exception.AppException;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.redisson.api.RedissonClient;
 import java.util.Date;
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.mockito.ArgumentMatchers.*;
 
@@ -22,7 +22,7 @@ public class ActivityPoolDrawAdapterTest {
     private IStrategyRepository stocks;
     private UserRaffleOrderEntity order;
     private ActivityPool.Ticket ticket;
-    @Before public void setup() {
+    @BeforeEach public void setup() {
         repository = mock(ActivityPoolRepository.class); accounts = mock(IActivityAccountPort.class); stocks = mock(IStrategyRepository.class);
         adapter = new ActivityPoolDrawAdapter(repository, mock(RewardRepository.class), accounts, stocks, mock(RedissonClient.class), mock(IActivityRepository.class));
         order = UserRaffleOrderEntity.builder().userId("u").activityId(900000001L).orderId("order0000001").orderTime(new Date()).build();

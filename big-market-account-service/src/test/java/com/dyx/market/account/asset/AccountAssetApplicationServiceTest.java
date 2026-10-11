@@ -10,9 +10,9 @@ import com.dyx.market.trigger.api.dto.AssetReserveRequestDTO;
 import com.dyx.market.trigger.api.support.AssetCommands;
 import com.dyx.market.types.exception.AppException;
 import org.h2.jdbcx.JdbcDataSource;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -26,7 +26,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
@@ -38,7 +38,7 @@ public class AccountAssetApplicationServiceTest {
     private EntitlementLedger entitlements;
     private final MutableClock clock = new MutableClock();
 
-    @Before public void database() {
+    @BeforeEach public void database() {
         clock.time = Instant.parse("2026-10-03T15:59:50Z").toEpochMilli();
         JdbcDataSource source = new JdbcDataSource();
         source.setURL("jdbc:h2:mem:assets_" + UUID.randomUUID() + ";MODE=MySQL;DB_CLOSE_DELAY=-1;LOCK_TIMEOUT=10000");
@@ -73,7 +73,7 @@ public class AccountAssetApplicationServiceTest {
         entitlements=new EntitlementLedger(source,router,tx,credit,clock);
         service=new AccountAssetApplicationService(source,router,tx,credit,clock,entitlements);
     }
-    @After public void clearRoute() { DBContextHolder.clear(); }
+    @AfterEach public void clearRoute() { DBContextHolder.clear(); }
 
     private AssetReserveRequestDTO intent(String id,String p,String g) {
         return AssetReserveRequestDTO.builder().userId("alice").operationId(id).businessNo(id).owner("AI")

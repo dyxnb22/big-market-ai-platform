@@ -8,16 +8,16 @@ import com.dyx.market.trigger.api.support.AssetCommands;
 import com.dyx.market.types.exception.AppException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.h2.jdbcx.JdbcDataSource;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
 
 public class InvocationResolutionTest {
@@ -25,7 +25,7 @@ public class InvocationResolutionTest {
     private InvocationRepository repository;
     private InvocationRepository.Invocation original;
     private static BigDecimal n(String value) { return new BigDecimal(value); }
-    @Before public void database() {
+    @BeforeEach public void database() {
         var source=new JdbcDataSource();source.setURL("jdbc:h2:mem:resolution_"+UUID.randomUUID()+";MODE=MySQL;DB_CLOSE_DELAY=-1");
         jdbc=new JdbcTemplate(source);
         jdbc.execute("CREATE TABLE ai_request_gate(user_id VARCHAR(32),request_id VARCHAR(64),input_hash CHAR(64),state VARCHAR(16),invocation_id VARCHAR(64),reason VARCHAR(300),PRIMARY KEY(user_id,request_id))");
@@ -48,7 +48,7 @@ public class InvocationResolutionTest {
         original=repository.createOrFind(new InvocationRepository.Invocation("original","alice",request.requestId(),"a".repeat(64),null,"CREATED",request,model,asset,AssetCommands.fingerprint(asset),null,null,null,now,now+120000,0));
         repository.move(original,"CREATED","ARMED");repository.beginAttempt(original);repository.unknown(original);
     }
-    @After public void clearRoute() { DBContextHolder.clear(); }
+    @AfterEach public void clearRoute() { DBContextHolder.clear(); }
     private static AiProviderAdapter.Result result() {
         return new AiProviderAdapter.Result("supplier-original","immutable answer",new AiProviderAdapter.Usage(1000L,500L,0L,0L,"controlled@1"));
     }

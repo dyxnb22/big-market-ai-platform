@@ -1,6 +1,6 @@
 package com.dyx.market.market.reward;
 
-import com.alibaba.fastjson.JSON;
+import com.dyx.market.types.util.JsonUtils;
 import com.dyx.market.domain.award.adapter.event.SendAwardMessageEvent;
 import com.dyx.market.domain.award.adapter.port.IAwardActivityOrderPort;
 import com.dyx.market.domain.award.model.aggregate.UserAwardRecordAggregate;
@@ -18,16 +18,16 @@ import com.dyx.market.infrastructure.event.EventPublisher;
 import com.dyx.market.middleware.db.router.DBContextHolder;
 import com.dyx.market.types.event.BaseEvent;
 import com.dyx.market.types.exception.AppException;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.Date;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
@@ -40,7 +40,7 @@ public class TaskProgressAwardTransactionTest {
     private EventPublisher publisher;
     private UserAwardRecordAggregate aggregate;
 
-    @Before public void setUp() throws Exception {
+    @BeforeEach public void setUp() throws Exception {
         db=new TaskProgressTestDatabase(); awards=new AwardDispatchSupport(); tasks=mock(ITaskDao.class);
         publisher=mock(EventPublisher.class);
         doAnswer(i->{ com.dyx.market.infrastructure.dao.po.Task task=i.getArgument(0);
@@ -79,7 +79,7 @@ public class TaskProgressAwardTransactionTest {
                 .taskEntity(TaskEntity.builder().userId("user1").topic("send_award").messageId(send.getId())
                         .message(send).state(TaskStateVO.create).build()).build();
     }
-    @After public void clearRoute() { DBContextHolder.clear(); }
+    @AfterEach public void clearRoute() { DBContextHolder.clear(); }
     private int count(String table) { return db.shard("user1").queryForObject("SELECT COUNT(*) FROM " + table,Integer.class); }
 
     @Test public void drawCommitIncludesBothOutboxesAndTheOriginalUsedOrder() {
@@ -91,18 +91,18 @@ public class TaskProgressAwardTransactionTest {
         awards.saveUserAwardRecord(aggregate);
         assertEquals("used",db.shard("user1").queryForObject("SELECT order_state FROM user_raffle_order_003",String.class));
         String payload=db.shard("user1").queryForObject("SELECT message FROM task WHERE topic='task_progress'",String.class);
-        var message=JSON.parseObject(payload); var data=message.getJSONObject("data");
-        assertEquals(message.getString("id"),data.getString("eventId"));
-        assertEquals(11,message.getString("id").length()); assertTrue(payload.length()<=512);
-        assertEquals("000000000001",data.getString("orderId")); assertEquals("user1",data.getString("userId"));
+        var message=JsonUtils.parseTree(payload); var data=message.path("data");
+        assertEquals(JsonUtils.text(message,"id"),JsonUtils.text(data,"eventId"));
+        assertEquals(11,JsonUtils.text(message,"id").length()); assertTrue(payload.length()<=512);
+        assertEquals("000000000001",JsonUtils.text(data,"orderId")); assertEquals("user1",JsonUtils.text(data,"userId"));
         long savedTime=db.shard("user1").queryForObject("SELECT award_time FROM user_award_record_003",
                 java.sql.Timestamp.class).getTime();
         assertEquals(TaskProgressRepositoryTest.TIME+1000,savedTime);
-        assertEquals(savedTime,data.getLongValue("occurredAt"));
-        assertEquals(TaskProgressEvent.RAFFLE_DRAW_COMPLETED,data.getString("eventType"));
+        assertEquals(savedTime,JsonUtils.longOrZero(data,"occurredAt"));
+        assertEquals(TaskProgressEvent.RAFFLE_DRAW_COMPLETED,JsonUtils.text(data,"eventType"));
         assertEquals("create",db.shard("user1").queryForObject("SELECT state FROM task WHERE topic='task_progress'",String.class));
         var progress=new TaskProgressRepository(db.source,db.router,db.transactions);
-        var event=data.toJavaObject(TaskProgressEvent.class);
+        var event=JsonUtils.mapper().convertValue(data, TaskProgressEvent.class);
         assertEquals("APPLIED",progress.accept(event));
         assertEquals("DUPLICATE",progress.accept(event));
         assertEquals(savedTime,progress.firstDraw("user1").achievedAt());

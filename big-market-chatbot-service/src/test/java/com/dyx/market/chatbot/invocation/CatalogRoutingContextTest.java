@@ -5,7 +5,7 @@ import com.dyx.market.middleware.db.router.config.DBRouterAutoConfiguration;
 import com.dyx.market.middleware.db.router.strategy.IDBRouterStrategy;
 import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.session.SqlSessionFactory;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 import org.mybatis.spring.SqlSessionTemplate;
 import org.mybatis.spring.boot.autoconfigure.MybatisAutoConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigurations;

@@ -1,7 +1,7 @@
 package com.dyx.market.message.job.service;
 
 import com.xxl.job.core.handler.annotation.XxlJob;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.util.StreamUtils;
 
@@ -16,8 +16,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * {@code @XxlJob} handlers must have an init or deliberately paused migration seed.
@@ -40,7 +40,7 @@ public class XxlJobHandlerAlignmentTest {
         while (assetMatcher.find()) sqlHandlers.add(assetMatcher.group(1));
 
         for (String handler : codeHandlers) {
-            assertTrue("Missing xxl_job_info seed for handler: " + handler, sqlHandlers.contains(handler));
+            assertTrue(sqlHandlers.contains(handler), "Missing xxl_job_info seed for handler: " + handler);
         }
     }
 
@@ -53,8 +53,7 @@ public class XxlJobHandlerAlignmentTest {
         String ymlAppName = appMatcher.group(1);
 
         String sql = readXxlJobSql();
-        assertTrue("xxl_job.sql must seed app_name=" + ymlAppName,
-                sql.contains("'" + ymlAppName + "'"));
+        assertTrue(sql.contains("'" + ymlAppName + "'"), "xxl_job.sql must seed app_name=" + ymlAppName);
     }
 
     private Set<String> collectCodeHandlers() throws Exception {
@@ -63,7 +62,7 @@ public class XxlJobHandlerAlignmentTest {
         Path messageJobRoot = Paths.get("src", "main", "java");
         scanHandlers(triggerRoot, handlers);
         scanHandlers(messageJobRoot, handlers);
-        assertFalse("Expected at least one @XxlJob handler", handlers.isEmpty());
+        assertFalse(handlers.isEmpty(), "Expected at least one @XxlJob handler");
         return handlers;
     }
 
@@ -111,12 +110,12 @@ public class XxlJobHandlerAlignmentTest {
 
     private String readPausedExpansionSeed(String name) throws Exception {
         String sql = Files.readString(Paths.get("..", "docs", "dev-ops", "mysql", "sql", name));
-        assertTrue(name + " must insert job seeds", sql.contains("INSERT INTO `xxl_job_info`"));
-        assertTrue(name + " must resolve the message-job group", sql.contains("g.app_name = 'big-market-message-job'"));
-        assertTrue(name + " must preserve existing job state", sql.contains("NOT EXISTS"));
-        assertTrue(name + " must default stopped", Pattern.compile(
+        assertTrue(sql.contains("INSERT INTO `xxl_job_info`"), name + " must insert job seeds");
+        assertTrue(sql.contains("g.app_name = 'big-market-message-job'"), name + " must resolve the message-job group");
+        assertTrue(sql.contains("NOT EXISTS"), name + " must preserve existing job state");
+        assertTrue(Pattern.compile(
                 "'BEAN'\\s*,\\s*''\\s*,\\s*'[^']*'\\s*,\\s*NOW\\(\\)\\s*,\\s*''\\s*,\\s*0\\s*,\\s*0\\s*,\\s*0")
-                .matcher(sql).find());
+                .matcher(sql).find(), name + " must default stopped");
         return sql;
     }
 }

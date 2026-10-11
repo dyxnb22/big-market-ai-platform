@@ -3,22 +3,22 @@ package com.dyx.market.account;
 import com.dyx.market.account.application.AccountCreditApplicationService;
 import com.dyx.market.account.provider.AccountCreditServiceRPC;
 import com.dyx.market.account.provider.AccountQuotaServiceRPC;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.Test;
 import org.redisson.api.RedissonClient;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.ApplicationContext;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.junit4.SpringRunner;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.test.context.junit.jupiter.SpringExtension;
 
-import static org.junit.Assert.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 /**
  * account-service 完整 Spring ApplicationContext 加载测试（Boot 3 升级门禁）。
  */
-@RunWith(SpringRunner.class)
+@ExtendWith(SpringExtension.class)
 @SpringBootTest(classes = AccountServiceApplication.class, properties = {
         "spring.main.lazy-initialization=false",
         "spring.cloud.client.hostname=localhost",
@@ -26,7 +26,7 @@ import static org.junit.Assert.assertNotNull;
         "default-credential-guard.enabled=false"
 })
 @ActiveProfiles("test")
-public class AccountServiceApplicationContextTest {
+public class AccountServiceApplicationContextTest extends AccountContainerizedContextTestSupport {
 
     static {
         System.setProperty("spring.cloud.inetutils.preferred-networks", "127.0.0.1");

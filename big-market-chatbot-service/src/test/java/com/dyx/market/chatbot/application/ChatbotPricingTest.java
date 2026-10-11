@@ -1,35 +1,35 @@
 package com.dyx.market.chatbot.application;
 
+import com.dyx.market.types.util.JsonUtils;
 import com.dyx.market.chatbot.ChatbotController;
 import com.dyx.market.chatbot.client.MarketCreditGatewayClient;
 import com.dyx.market.chatbot.billing.ChatInvocationRepository;
 import com.dyx.market.management.config.PlatformConfigService;
 import com.dyx.market.trigger.api.dto.ChatbotPricingResponseDTO;
-import com.alibaba.fastjson.JSON;
-import org.junit.Test;
-import org.junit.Before;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
 import com.dyx.market.chatbot.provider.DeepSeekProviderAdapter;
 import org.springframework.web.reactive.function.client.WebClient;
-import org.junit.runner.RunWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.junit.MockitoJUnitRunner;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
 import java.util.Map;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-@RunWith(MockitoJUnitRunner.class)
+@ExtendWith(MockitoExtension.class)
 public class ChatbotPricingTest {
     @Mock private PlatformConfigService configService;
     @Mock private MarketCreditGatewayClient creditClient;
     @Mock private ChatInvocationRepository invocationRepository;
     @InjectMocks private ChatbotApplicationService service;
 
-    @Before public void adapter() { ReflectionTestUtils.setField(service,"aiProviderAdapter",new DeepSeekProviderAdapter(mock(WebClient.class),"api.deepseek.com",30)); }
+    @BeforeEach public void adapter() { ReflectionTestUtils.setField(service,"aiProviderAdapter",new DeepSeekProviderAdapter(mock(WebClient.class),"api.deepseek.com",30)); }
 
     @Test
     public void localAndUnconfiguredRemoteRepliesAreFree() {
@@ -58,8 +58,8 @@ public class ChatbotPricingTest {
         assertEquals("deepseek-chat", quote.getModel());
         assertEquals("fixed", quote.getPriceMode());
         assertTrue(quote.isAvailable());
-        assertFalse(JSON.toJSONString(response).contains("secret-fixture-key"));
-        assertFalse(JSON.toJSONString(response).contains("https://api.deepseek.com"));
+        assertFalse(JsonUtils.toJSONString(response).contains("secret-fixture-key"));
+        assertFalse(JsonUtils.toJSONString(response).contains("https://api.deepseek.com"));
         verifyNoInteractions(creditClient, invocationRepository);
     }
 
@@ -84,7 +84,7 @@ public class ChatbotPricingTest {
         ChatbotPricingResponseDTO quote = service.pricing();
         assertFalse(quote.isAvailable());
         assertEquals(BigDecimal.valueOf(7), quote.getQuotedCredit());
-        assertFalse(JSON.toJSONString(quote).contains("private-fixture"));
+        assertFalse(JsonUtils.toJSONString(quote).contains("private-fixture"));
         verifyNoInteractions(creditClient, invocationRepository);
     }
 

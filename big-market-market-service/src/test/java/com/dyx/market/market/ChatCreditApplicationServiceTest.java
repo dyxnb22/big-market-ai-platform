@@ -7,23 +7,24 @@ import com.dyx.market.trigger.adapter.IAccountReadAdapter;
 import com.dyx.market.trigger.application.ChatCreditApplicationService;
 import com.dyx.market.types.enums.ResponseCode;
 import com.dyx.market.types.exception.AppException;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.junit.MockitoJUnitRunner;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
 
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 /**
  * NR-001：校验扣费意图必须先于远程 RPC 持久化。
  */
-@RunWith(MockitoJUnitRunner.class)
+@ExtendWith(MockitoExtension.class)
 public class ChatCreditApplicationServiceTest {
 
     @Mock
@@ -36,16 +37,13 @@ public class ChatCreditApplicationServiceTest {
     @InjectMocks
     private ChatCreditApplicationService chatCreditApplicationService;
 
-    @Test(expected = AppException.class)
+    @Test
     public void refund_rejectsWhenNoSession() {
         when(chatCreditSessionRepository.findSession("user-1", "req-1")).thenReturn(null);
-        try {
-            chatCreditApplicationService.refund("user-1", "req-1");
-        } catch (AppException e) {
-            assertEquals(ResponseCode.ILLEGAL_PARAMETER.getCode(), e.getCode());
-            verify(accountCreditWriteAdapter, never()).createOrder(any());
-            throw e;
-        }
+        AppException e = assertThrows(AppException.class,
+                () -> chatCreditApplicationService.refund("user-1", "req-1"));
+        assertEquals(ResponseCode.ILLEGAL_PARAMETER.getCode(), e.getCode());
+        verify(accountCreditWriteAdapter, never()).createOrder(any());
     }
 
     @Test
@@ -133,29 +131,23 @@ public class ChatCreditApplicationServiceTest {
         verify(chatCreditSessionRepository).markDeducted("user-1", "req-dup");
     }
 
-    @Test(expected = AppException.class)
+    @Test
     public void deduct_unknownErrorKeepsIntent() {
         when(accountCreditWriteAdapter.createOrder(any()))
                 .thenThrow(new AppException(ResponseCode.UN_ERROR.getCode(), "timeout"));
-        try {
-            chatCreditApplicationService.deduct("user-1", 2, "req-unknown");
-        } catch (AppException e) {
-            verify(chatCreditSessionRepository).recordDeductingIntent("user-1", "req-unknown", 2);
-            verify(chatCreditSessionRepository, never()).markDeductFailed(anyString(), anyString());
-            verify(chatCreditSessionRepository, never()).markDeducted(anyString(), anyString());
-            throw e;
-        }
+        assertThrows(AppException.class,
+                () -> chatCreditApplicationService.deduct("user-1", 2, "req-unknown"));
+        verify(chatCreditSessionRepository).recordDeductingIntent("user-1", "req-unknown", 2);
+        verify(chatCreditSessionRepository, never()).markDeductFailed(anyString(), anyString());
+        verify(chatCreditSessionRepository, never()).markDeducted(anyString(), anyString());
     }
 
-    @Test(expected = AppException.class)
+    @Test
     public void deduct_illegalParameterMarksFailed() {
         when(accountCreditWriteAdapter.createOrder(any()))
                 .thenThrow(new AppException(ResponseCode.ILLEGAL_PARAMETER.getCode(), "bad"));
-        try {
-            chatCreditApplicationService.deduct("user-1", 2, "req-reject");
-        } catch (AppException e) {
-            verify(chatCreditSessionRepository).markDeductFailed("user-1", "req-reject");
-            throw e;
-        }
+        assertThrows(AppException.class,
+                () -> chatCreditApplicationService.deduct("user-1", 2, "req-reject"));
+        verify(chatCreditSessionRepository).markDeductFailed("user-1", "req-reject");
     }
 }

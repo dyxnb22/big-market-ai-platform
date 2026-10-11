@@ -4,11 +4,11 @@ import com.dyx.market.domain.strategy.model.valobj.StrategyAwardStockKeyVO;
 import com.dyx.market.infrastructure.dao.IStrategyAwardStockConfirmTaskDao;
 import com.dyx.market.infrastructure.dao.po.StrategyAwardStockConfirmTask;
 import com.dyx.market.middleware.db.router.strategy.IDBRouterStrategy;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -24,7 +24,7 @@ public class LocalStrategyStockConfirmCompensationPortTest {
     private IStrategyAwardStockConfirmTaskDao taskDao;
     private IDBRouterStrategy dbRouter;
 
-    @Before
+    @BeforeEach
     public void setUp() throws Exception {
         port = new LocalStrategyStockConfirmCompensationPort();
         taskDao = mock(IStrategyAwardStockConfirmTaskDao.class);

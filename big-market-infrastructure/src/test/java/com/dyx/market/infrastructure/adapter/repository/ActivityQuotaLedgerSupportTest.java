@@ -9,20 +9,20 @@ import com.dyx.market.infrastructure.dao.po.RaffleQuotaDecrementLedger;
 import com.dyx.market.infrastructure.dao.po.RaffleActivityAccountDay;
 import com.dyx.market.infrastructure.dao.po.RaffleActivityAccountMonth;
 import com.dyx.market.middleware.db.router.strategy.IDBRouterStrategy;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.Test;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.junit.MockitoJUnitRunner;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.transaction.TransactionStatus;
 import org.springframework.transaction.support.TransactionCallback;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
-@RunWith(MockitoJUnitRunner.class)
+@ExtendWith(MockitoExtension.class)
 public class ActivityQuotaLedgerSupportTest {
 
     @Mock

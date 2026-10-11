@@ -2,21 +2,21 @@ package com.dyx.market.chatbot.service;
 
 import com.dyx.market.chatbot.application.ChatbotApplicationService;
 import com.dyx.market.infrastructure.adapter.repository.ChatRequestIdempotencySupport;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.Test;
 import org.redisson.api.RedissonClient;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.junit4.SpringRunner;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.test.context.junit.jupiter.SpringExtension;
 
-import static org.junit.Assert.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
-@RunWith(SpringRunner.class)
+@ExtendWith(SpringExtension.class)
 @SpringBootTest(classes = ChatbotServiceApplication.class)
 @ActiveProfiles("test")
-public class ChatbotServiceApplicationContextTest {
+public class ChatbotServiceApplicationContextTest extends ChatbotContainerizedContextTestSupport {
 
     static {
         java.io.File dubboCache = new java.io.File("target/dubbo-cache");

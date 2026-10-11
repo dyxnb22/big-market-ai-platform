@@ -8,9 +8,9 @@ import com.dyx.market.middleware.db.router.strategy.IDBRouterStrategy;
 import com.dyx.market.types.exception.AppException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.h2.jdbcx.JdbcDataSource;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -19,14 +19,14 @@ import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
 
 public class BudgetIntentsTest {
     private JdbcTemplate jdbc;
     private BudgetIntents budgets;
     private final RewardRepository.Rule rule=new RewardRepository.Rule(1,"游戏预算","game-budget",new BigDecimal("10"));
-    @Before public void database() {
+    @BeforeEach public void database() {
         var source=new JdbcDataSource();source.setURL("jdbc:h2:mem:budget_intents_"+UUID.randomUUID()+";MODE=MySQL;DB_CLOSE_DELAY=-1;LOCK_TIMEOUT=10000");
         jdbc=new JdbcTemplate(source);
         jdbc.execute("CREATE TABLE reward_budget(budget_id VARCHAR(64) PRIMARY KEY,total_credit DECIMAL(20,6),held_credit DECIMAL(20,6) DEFAULT 0,used_credit DECIMAL(20,6) DEFAULT 0,state VARCHAR(16))");
@@ -36,7 +36,7 @@ public class BudgetIntentsTest {
         var store=new PlatformStore(source,mock(IDBRouterStrategy.class),new TransactionTemplate(new DataSourceTransactionManager(source)),mock(IAuthService.class),new ObjectMapper());
         budgets=new BudgetIntents(store);
     }
-    @After public void clearRoute() { DBContextHolder.clear(); }
+    @AfterEach public void clearRoute() { DBContextHolder.clear(); }
     private void held(String amount) { assertEquals(0,new BigDecimal(amount).compareTo(jdbc.queryForObject("SELECT held_credit FROM reward_budget",BigDecimal.class))); }
     private RewardClaim claim(String amount) {
         return RewardClaim.builder().userId("alice").claimId("claim1").operationId("claim1:1").budgetId("game-budget")

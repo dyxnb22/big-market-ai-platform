@@ -1,7 +1,7 @@
 package com.dyx.market.trigger.application;
 
-import org.junit.Test;
-import static org.junit.Assert.*;
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class CreditPayBusinessIdTest {
     @Test public void existingAndExactLimitSourcesRemainByteForByteUnchanged() {

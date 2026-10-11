@@ -3,11 +3,13 @@ package com.dyx.market.infrastructure.adapter.repository;
 import com.dyx.market.infrastructure.dao.IRaffleActivitySkuDao;
 import com.dyx.market.infrastructure.dao.po.RaffleActivitySku;
 import com.dyx.market.infrastructure.redis.IRedisService;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.junit.MockitoJUnitRunner;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.redisson.api.RBucket;
 import org.redisson.api.RedissonClient;
 import org.redisson.client.codec.StringCodec;
@@ -17,10 +19,11 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-@RunWith(MockitoJUnitRunner.Silent.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.LENIENT)
 public class ActivitySkuInitializationTest {
     @Mock private IRedisService redisService;
     @Mock private IRaffleActivitySkuDao raffleActivitySkuDao;

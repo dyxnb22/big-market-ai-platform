@@ -29,15 +29,16 @@ class JwtDecoderCompatibilityTest {
 
     @Test void expiredSignedTokensAreRejected() {
         String secret = "s".repeat(48);
-        String token = Jwts.builder().setSubject("account-id")
-                .setExpiration(new Date(System.currentTimeMillis() - 120_000))
+        String token = Jwts.builder().subject("account-id")
+                .expiration(new Date(System.currentTimeMillis() - 120_000))
                 .signWith(JwtTokenUtils.buildSigningKey(secret)).compact();
         assertThrows(JwtException.class,
                 () -> HttpSecurityAutoConfiguration.jwtDecoder(secret).decode(token));
     }
 
     @Test void anUnsignedTokenCannotAuthenticate() {
-        String token = Jwts.builder().setSubject("account-id").compact();
+        // alg=none 的未签名 JWT 固定样例：jjwt 0.12+ 不再允许无签名的 builder 直接 compact()。
+        String token = "eyJhbGciOiJub25lIn0.eyJzdWIiOiJhY2NvdW50LWlkIn0.";
         assertThrows(JwtException.class,
                 () -> HttpSecurityAutoConfiguration.jwtDecoder("s".repeat(48)).decode(token));
     }

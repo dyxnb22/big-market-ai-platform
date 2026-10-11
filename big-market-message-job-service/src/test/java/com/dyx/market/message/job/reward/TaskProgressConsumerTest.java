@@ -1,21 +1,21 @@
 package com.dyx.market.message.job.reward;
 
-import com.alibaba.fastjson2.JSON;
+import com.dyx.market.types.util.JsonUtils;
 import com.dyx.market.domain.reward.model.TaskProgressEvent;
 import com.dyx.market.trigger.api.IMarketTaskProgressService;
 import com.dyx.market.trigger.api.dto.TaskProgressEventDTO;
 import com.dyx.market.trigger.api.dto.TaskProgressReceiptResponseDTO;
 import com.dyx.market.trigger.api.response.Response;
 import com.dyx.market.types.event.BaseEvent;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.Date;
 import java.util.HashSet;
 import java.util.Set;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
@@ -24,12 +24,12 @@ public class TaskProgressConsumerTest {
     private IMarketTaskProgressService market;
     private TaskProgressEventDTO event;
     private String payload;
-    @Before public void setUp() {
+    @BeforeEach public void setUp() {
         consumer=new TaskProgressConsumer(); market=mock(IMarketTaskProgressService.class);
         ReflectionTestUtils.setField(consumer,"market",market);
         event=TaskProgressEventDTO.builder().userId("user1").eventId("11111111111").orderId("000000000001")
                 .eventType(TaskProgressEvent.RAFFLE_DRAW_COMPLETED).activityId(100401L).occurredAt(1780000000000L).resultVersion(1).build();
-        payload=JSON.toJSONString(BaseEvent.EventMessage.<TaskProgressEventDTO>builder()
+        payload=JsonUtils.toJSONString(BaseEvent.EventMessage.<TaskProgressEventDTO>builder()
                 .id(event.getEventId()).timestamp(new Date()).data(event).build());
     }
     private Response<TaskProgressReceiptResponseDTO> receipt(String state) {

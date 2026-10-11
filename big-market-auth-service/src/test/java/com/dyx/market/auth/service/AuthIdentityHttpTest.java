@@ -7,9 +7,8 @@ import com.dyx.market.auth.user.AuthUserSeedRunner;
 import com.dyx.market.domain.auth.service.IAuthService;
 import com.dyx.market.types.exception.AppException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.junit.Before;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.redisson.api.RedissonClient;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -19,7 +18,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.test.context.junit4.SpringRunner;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -31,12 +31,12 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 import static org.hamcrest.Matchers.*;
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 /** Real JWT, password hashing and H2 transactions through the Auth HTTP contracts. */
-@RunWith(SpringRunner.class)
+@ExtendWith(SpringExtension.class)
 @SpringBootTest(classes=AuthServiceApplication.class, properties={
         "app.auth.session-check-enabled=true", "app.auth.registration-enabled=true",
         "app.auth.internal-service-token=identity-internal-fixture",
@@ -59,7 +59,7 @@ public class AuthIdentityHttpTest {
     @Autowired private ApplicationContext context;
     private static final String PASSWORD="identity-password-fixture";
 
-    @Before public void fixtures() {
+    @BeforeEach public void fixtures() {
         jdbc.update("DELETE FROM auth_user_role");
         jdbc.update("DELETE FROM auth_user");
         String hash=passwords.encode(PASSWORD);
