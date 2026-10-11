@@ -9,6 +9,8 @@
 
 x-secure-env: &secure-env
   SPRING_PROFILES_ACTIVE: docker,secure
+  # OpenAPI 端点在 servlet 安全链中是放行的，secure 模式必须显式关闭。
+  SWAGGER_ENABLED: "false"
   APP_INTERNAL_RPC_TOKEN: ${APP_INTERNAL_RPC_TOKEN:?APP_INTERNAL_RPC_TOKEN is required for secure compose}
   APP_INTERNAL_RPC_ENFORCE: "true"
   JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required for secure compose}
