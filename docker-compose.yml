@@ -411,7 +411,7 @@ services:
 
 # ─────────────────────────── 网络 ────────────────────────────────────────
 # 接入现有基础设施网络，不再创建新的网络。
-# 基础设施栈（mysql、redis、rabbitmq、nacos、elasticsearch）必须已经运行在该网络上。
+# 基础设施栈（mysql、redis、rabbitmq、nacos）必须已经运行在该网络上。
 networks:
   dev-ops_my-network:
     external: true
