@@ -1,12 +1,19 @@
 # JDK 21 与 Spring Boot 4 升级评估（2026-10-11）
 
-状态：**第一步（JDK 21）已于 2026-10-11 在工作树执行完毕**：enforcer 放宽 `[17,22)`、
-Dockerfile 切换 `temurin:21-jre-jammy`（digest 固定）、surefire 与运行镜像的 `--add-opens`
-已全部移除（JDK 21 上实测 Dubbo Hessian2 无需模块开放，337 项测试 + smoke 20/20 + 抽奖发奖
-E2E 全绿）、market/chatbot 启用虚拟线程（env 可关）。第二步（Boot 4）仍为评估。
-当前基线为 **Java 21（运行时）+ Spring Boot 3.5.16 + Spring Cloud 2025.0.3**（见 `docs/LEARNING-FREEZE.md`）。
-本工作树已把可独立升级的三方件全部推到当前线（jjwt 0.13 / Guava 33.7.2 / commons-codec 1.22.1 /
-nacos-client 3.2.4 / Retrofit 3.0 / springdoc 2.8.17 / Redisson 3.45.1），为升级扫清了外围。
+状态：**两步均已于 2026-10-11 执行完毕**。
+
+- 第一步（JDK 21）：enforcer `[17,22)`、Dockerfile 切 `temurin:21-jre-jammy`（digest 固定）、
+  surefire 与运行镜像的 `--add-opens` 全部移除（JDK 21 上实测 Dubbo Hessian2 无需模块开放）、
+  market/chatbot 启用虚拟线程（env 可关）。
+- 第二步（Boot 4）：parent **4.1.1** + Spring Cloud **2025.1.3** + mybatis-spring-boot **4.1.0** +
+  springdoc **3.1.1**。适配点：gateway starter 更名、starter-aop 移除、RestTemplateBuilder/
+  MockMvc 测试模块化、Jackson 3（tools.jackson）成为 Boot 内置而应用层 Jackson 2 由
+  starter-web 的 `Jackson2ObjectMapperAutoConfiguration` 显式供 bean（待 Retrofit/jjwt 生态
+  适配 Jackson 3 后移除）、H2 固定 2.3.232（2.4 CHECK 回归）、Redisson 改用纯客户端
+  （starter 仅支持 Boot 3）、testcontainers 固定 1.21.4（docker-java 兼容 Docker 29）、
+  chatbot 补齐 RabbitMQ publisher confirms（spring-amqp 4 语义变化）。
+- 验证：337 项测试全绿（JDK 21）、smoke 20/20、抽奖发奖钱路径 E2E 通过（Boot 4 运行栈）。
+- 后续节奏：4.1.x 补丁交给 Renovate 月度 major PR；Jackson 3 迁移单独立项。
 
 ## 1. 为什么分两步
 
