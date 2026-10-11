@@ -4,7 +4,6 @@ import com.dyx.market.market.reward.RewardRepository;
 import com.dyx.market.trigger.api.support.AssetCommands;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
-import java.util.List;
 import java.util.Map;
 
 @Service

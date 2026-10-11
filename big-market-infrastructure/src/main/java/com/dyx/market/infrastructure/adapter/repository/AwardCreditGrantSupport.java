@@ -18,7 +18,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import jakarta.annotation.Resource;
-import java.util.concurrent.TimeUnit;
 
 /**
  * 积分奖品发放，从 {@link AwardRepository} 拆分以降低单类复杂度。

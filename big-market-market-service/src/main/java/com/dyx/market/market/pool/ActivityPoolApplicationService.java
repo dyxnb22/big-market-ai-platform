@@ -1,7 +1,6 @@
 package com.dyx.market.market.pool;
 
 import com.dyx.market.domain.activity.application.ActivityDrawRequestEntity;
-import com.dyx.market.domain.activity.application.ActivityDrawResponseEntity;
 import com.dyx.market.domain.activity.application.RaffleApplicationService;
 import com.dyx.market.domain.strategy.service.armory.IStrategyArmory;
 import com.dyx.market.domain.activity.service.armory.IActivityArmory;

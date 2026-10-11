@@ -13,7 +13,6 @@ import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.stereotype.Component;
 import org.springframework.web.reactive.function.client.WebClient;
 import java.time.Duration;
-import java.util.Map;
 
 @Component
 @ConditionalOnProperty(name="chatbot.invocations.storage-enabled",havingValue="true")

@@ -1,6 +1,5 @@
 package com.dyx.market.trigger.job;
 
-import com.dyx.market.domain.activity.model.valobj.ActivitySkuStockKeyVO;
 import com.dyx.market.domain.activity.service.IRaffleActivitySkuStockService;
 import com.xxl.job.core.handler.annotation.XxlJob;
 import io.micrometer.core.annotation.Timed;
