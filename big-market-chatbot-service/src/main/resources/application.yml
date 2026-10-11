@@ -1,4 +1,11 @@
 spring:
+  rabbitmq:
+    username: ${RABBITMQ_USER:admin}
+    password: ${RABBITMQ_PASS:admin}
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
   application:
     name: big-market-chatbot-service
   threads:
