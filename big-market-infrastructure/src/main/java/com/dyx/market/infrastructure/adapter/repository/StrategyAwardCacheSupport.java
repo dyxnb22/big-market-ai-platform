@@ -178,9 +178,15 @@ public class StrategyAwardCacheSupport {
             awardId = existing.getAwardId();
         }
         String cacheKey = Constants.RedisKey.STRATEGY_AWARD_COUNT_KEY + strategyId + Constants.UNDERLINE + awardId;
+        return reserveViaRedisScript(strategyId, awardId, endDateTime, reservationId, cacheKey, existing == null);
+    }
+
+    /** Redis 脚本扣减＋槽位锁＋持久化 lockSurplus；失败（售罄/锁冲突）回滚预占账本并返回 null。 */
+    private StrategyAwardStockKeyVO reserveViaRedisScript(Long strategyId, Integer awardId, Date endDateTime,
+                                                          String reservationId, String cacheKey, boolean insertLedger) {
         final Long ledgerStrategyId = strategyId;
         final Integer ledgerAwardId = awardId;
-        if (existing == null) {
+        if (insertLedger) {
             transactionTemplate.execute(status -> {
                 try {
                     strategyAwardStockDecrementLedgerDao.insert(StrategyAwardStockDecrementLedger.builder()
