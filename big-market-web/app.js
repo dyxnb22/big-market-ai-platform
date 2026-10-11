@@ -135,6 +135,12 @@ function initApp() {
   var drawHistoryGeneration = 0;
   var creditBalanceKnown = false;
   var workspaceReady = false;
+  var histories = window.ConsoleHistories.mountHistories({
+    drawHistoryList: d.drawHistoryList,
+    creditLedgerList: d.creditLedgerList,
+    postJson: postJson,
+    esc: esc
+  });
   var workspace = ConsoleUI.mount({
     onNavigate: refreshWorkspace,
     onPricing: function(quote) { chatbotEnabled = quote.available; applyChatbotGate(); }
@@ -147,14 +153,14 @@ function initApp() {
     qs("#overviewUserName").textContent = identity.loginName;
   }});
   var usageBills = UsageBills.mount(d.usageBillList);
-  var activityPools = ActivityPools.mount(qs("#activityPoolList"), {onChange: function() { loadCampaign().catch(function() {}); renderCreditLedger(); }});
+  var activityPools = ActivityPools.mount(qs("#activityPoolList"), {onChange: function() { loadCampaign().catch(function() {}); histories.renderCreditLedger(); }});
   var rewardTasks = RewardTasks.mount(d.rewardTaskList, {
     isVisible: isActivitiesOpen,
-    onDelivered: function() { loadCampaign().catch(function() {}); renderCreditLedger(); }
+    onDelivered: function() { loadCampaign().catch(function() {}); histories.renderCreditLedger(); }
   });
   var signHistory = SignInHistory.mount(d.signHistoryList, function() {
     loadCampaign().catch(function() {});
-    renderCreditLedger();
+    histories.renderCreditLedger();
   });
 
   function showCreditBalance(value) {
@@ -182,12 +188,12 @@ function initApp() {
   function refreshHistoriesIfVisible() {
     var page = workspace.activePage();
     if (page === "activities") renderActivityHistories();
-    else if (page === "wallet") renderCreditLedger();
+    else if (page === "wallet") histories.renderCreditLedger();
     else if (page === "usage") usageBills.refresh();
   }
 
   function renderActivityHistories() {
-    renderDrawHistory();
+    histories.renderDrawHistory();
     activityPools.refresh();
     rewardTasks.refresh();
     signHistory.refresh();
@@ -198,12 +204,12 @@ function initApp() {
     if (workspaceReady && ["overview", "activities", "wallet"].indexOf(page) >= 0) loadCampaign();
     if (workspaceReady && ["overview", "chat", "usage", "settings"].indexOf(page) >= 0) workspace.refreshPricing();
     if (page === "activities") renderActivityHistories();
-    if (page === "wallet") { loadExchangeSku(); renderCreditLedger(); }
+    if (page === "wallet") { loadExchangeSku(); histories.renderCreditLedger(); }
     if (page === "usage") usageBills.refresh();
     if (page === "settings") accountSettings.refresh();
   }
 
-  function renderDrawHistory() {
+  function histories.renderDrawHistory() {
     if (!d.drawHistoryList) return;
     var generation = ++drawHistoryGeneration;
     d.drawHistoryList.innerHTML = '<p class="history-empty">正在查询抽奖记录…</p>';
@@ -226,7 +232,7 @@ function initApp() {
     });
   }
 
-  function renderCreditLedger() {
+  function histories.renderCreditLedger() {
     if (!d.creditLedgerList) return;
     var generation = ++ledgerGeneration;
     d.creditLedgerList.innerHTML = '<p class="history-empty">正在查询账户流水…</p>';
@@ -945,7 +951,7 @@ function initApp() {
   document.querySelectorAll("[data-open-lottery]").forEach(function(btn) { btn.onclick = openLottery; });
   qs("#refreshDrawHistoryBtn").onclick = renderDrawHistory;
   qs("#refreshOverviewBtn").onclick = function() { loadDisplayConfig(); loadCampaign(); workspace.refreshPricing(); };
-  qs("#refreshWalletBtn").onclick = function() { loadCampaign(); loadExchangeSku(); renderCreditLedger(); };
+  qs("#refreshWalletBtn").onclick = function() { loadCampaign(); loadExchangeSku(); histories.renderCreditLedger(); };
   d.drawBtn.onclick = draw;
   d.refreshCampaign.onclick = function() {
     if (d.refreshCampaign) {
