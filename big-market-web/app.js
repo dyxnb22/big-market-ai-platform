@@ -3,7 +3,7 @@
  * 依赖：config.js → api-client.js；鉴权 Token 仅存 sessionStorage（CONFIG.AUTH_KEY）。
  */
 var auth = readAuth();
-var CHAT_KEY = window.ConsoleShared.chatKeyFor(auth.userId);
+var CHAT_KEY = "lucky-draw-chats-" + (auth.userId || "anon");
 
 function showLanding() {
   document.body.classList.add("page-landing");
@@ -35,7 +35,15 @@ if (!auth.token) {
       showLanding();
     }
   }).then(function() {
-    initApp();
+    // 构建产物中 console-* 模块包是 deferred 脚本，先于 DOMContentLoaded 执行；
+    // app.js 自身是解析期经典脚本，必须等该事件后再初始化，桥接才可用。
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", function() {
+        try { initApp(); } catch (e) { console.error("[init-debug] initApp failed:", e && e.stack || e); throw e; }
+      });
+    } else {
+      try { initApp(); } catch (e) { console.error("[init-debug] initApp failed:", e && e.stack || e); throw e; }
+    }
   }).catch(function(e) {
     if (e.code && e.code !== "0009") {
       clearAuth();
@@ -131,8 +139,6 @@ function initApp() {
   var drawing = false;
   var signInSubmitting = false;
   var exchangeSubmitting = false;
-  var ledgerGeneration = 0;
-  var drawHistoryGeneration = 0;
   var creditBalanceKnown = false;
   var workspaceReady = false;
   var histories = window.ConsoleHistories.mountHistories({
@@ -209,55 +215,8 @@ function initApp() {
     if (page === "settings") accountSettings.refresh();
   }
 
-  function histories.renderDrawHistory() {
-    if (!d.drawHistoryList) return;
-    var generation = ++drawHistoryGeneration;
-    d.drawHistoryList.innerHTML = '<p class="history-empty">正在查询抽奖记录…</p>';
-    postJson("/raffle/activity/query_user_award_record_by_token").then(function(r) {
-      if (generation !== drawHistoryGeneration) return;
-      var list = r.data || [];
-      d.drawHistoryList.innerHTML = list.length
-        ? list.map(function(item) {
-            var stateKey = String(item.awardState || "").toLowerCase();
-            var stateLabel = window.ConsoleShared.AWARD_STATE_LABEL[stateKey] || "状态待确认";
-            var stateClass = stateKey === "fail" ? "state-fail" : "state-pending";
-            return '<div class="history-item"><strong>' + esc(item.awardTitle || "奖品") +
-              (stateLabel ? ' <span class="history-state ' + stateClass + '">' + esc(stateLabel) + '</span>' : '') +
-              '</strong><span>' + esc(window.ConsoleShared.formatTime(item.awardTime)) + '</span></div>';
-          }).join("")
-        : '<p class="history-empty">暂无记录</p>';
-    }).catch(function() {
-      if (generation !== drawHistoryGeneration) return;
-      d.drawHistoryList.innerHTML = '<p class="history-empty">加载失败，请稍后重试</p>';
-    });
-  }
-
-  function histories.renderCreditLedger() {
-    if (!d.creditLedgerList) return;
-    var generation = ++ledgerGeneration;
-    d.creditLedgerList.innerHTML = '<p class="history-empty">正在查询账户流水…</p>';
-    postJson("/raffle/activity/query_user_credit_order_by_token").then(function(r) {
-      if (generation !== ledgerGeneration) return;
-      var list = r.data || [];
-      var rows = list.map(function(item) {
-            var reverse = item.tradeType === "reverse";
-            var knownDirection = reverse || item.tradeType === "forward";
-            var knownAmount = item.tradeAmount !== null && item.tradeAmount !== undefined && Number.isFinite(Number(item.tradeAmount));
-            var amount = knownDirection && knownAmount ? (reverse ? "-" : "+") + Math.abs(Number(item.tradeAmount)) + " 积分" : "待确认";
-            return '<tr class="history-item"><td><span class="table-primary">' + esc(item.tradeName || "积分变动") +
-              '</span><span class="table-secondary">' + esc(item.orderId || "订单号待确认") + '</span></td><td>' +
-              (knownDirection ? (reverse ? "支出" : "收入") : "方向待确认") + '</td><td class="numeric ' +
-              (knownDirection && knownAmount ? (reverse ? "ledger-out" : "ledger-in") : "") + '">' + esc(amount) +
-              '</td><td>' + esc(window.ConsoleShared.formatTime(item.createTime)) + '</td></tr>';
-          }).join("");
-      d.creditLedgerList.innerHTML = '<div class="data-table-wrap" role="region" aria-label="积分流水表，可横向滚动" tabindex="0"><table class="data-table ledger-table"><thead><tr><th scope="col">交易与订单</th><th scope="col">方向</th><th scope="col">积分变动</th><th scope="col">时间</th></tr></thead><tbody>' +
-        (rows || '<tr><td colspan="4" class="table-empty">暂无积分流水，参与活动后可在这里查看记录。</td></tr>') + '</tbody></table></div>';
-    }).catch(function() {
-      if (generation !== ledgerGeneration) return;
-      d.creditLedgerList.innerHTML = '<p class="history-empty">加载失败，请稍后重试</p>';
-    });
-  }
-
+  
+  
   // ---- Chatbot 门禁 / 活动展示 ----
   function applyActivityGate(state) {
     var preparing = state !== "active" && state !== "online";
@@ -355,8 +314,8 @@ function initApp() {
       })
       .catch(function() {
         if (d.activityLabel) d.activityLabel.textContent = "活动 " + CONFIG.ACTIVITY_ID;
-        mirror("[data-activity-title]", "活动 " + CONFIG.ACTIVITY_ID);
-        mirror("[data-activity-status]", "活动展示暂时无法查询");
+        window.ConsoleShared.mirror("[data-activity-title]", "活动 " + CONFIG.ACTIVITY_ID);
+        window.ConsoleShared.mirror("[data-activity-status]", "活动展示暂时无法查询");
       });
   }
 
@@ -440,7 +399,7 @@ function initApp() {
         }
         d.surplusMetric.textContent = d.ucSurplus.textContent = total;
         d.dayMetric.textContent = day;
-        mirror("[data-day-surplus]", d.dayMetric.textContent);
+        window.ConsoleShared.mirror("[data-day-surplus]", d.dayMetric.textContent);
         if (!d.drawResult.textContent.startsWith("恭喜")) {
           d.drawResult.textContent = Number(r.data?.totalCountSurplus || 0) > 0
             ? "准备好了，点击 GO 开始抽奖" : "暂无可用抽奖次数";
@@ -448,7 +407,7 @@ function initApp() {
       }).catch(function() {
         if (seq !== loadCampaignSeq) return;
         d.surplusMetric.textContent = d.dayMetric.textContent = d.ucSurplus.textContent = "—";
-        mirror("[data-day-surplus]", "—");
+        window.ConsoleShared.mirror("[data-day-surplus]", "—");
         errors.push("活动配额查询失败");
       })
     );
@@ -471,8 +430,8 @@ function initApp() {
       }).catch(function(e) {
         if (seq !== loadCampaignSeq) return;
         if (d.signInStatus) d.signInStatus.textContent = e.message || "签到状态暂时无法查询";
-        mirror("[data-sign-status]", "待确认");
-        mirror("[data-sign-message]", e.message || "签到状态暂时无法查询，请刷新重试");
+        window.ConsoleShared.mirror("[data-sign-status]", "待确认");
+        window.ConsoleShared.mirror("[data-sign-message]", e.message || "签到状态暂时无法查询，请刷新重试");
         d.ucSigned.textContent = "待确认";
         [d.signInBtn, d.ucSignInBtn].forEach(function(btn) { btn.disabled = true; btn.textContent = "签到状态待确认"; });
         errors.push("签到状态查询失败");
@@ -562,8 +521,8 @@ function initApp() {
       : state === "ineligible" ? "未达条件" : state === "paused" || state === "unavailable" ? "未开放"
       : signedToday ? "已签到" : "未签到";
     if (d.ucSigned) d.ucSigned.textContent = status;
-    mirror("[data-sign-status]", status);
-    mirror("[data-sign-message]", data.message || "");
+    window.ConsoleShared.mirror("[data-sign-status]", status);
+    window.ConsoleShared.mirror("[data-sign-message]", data.message || "");
     if (d.signInStatus) d.signInStatus.textContent = data.message || "";
     var ruleText = qs("#signRuleText");
     if (ruleText && data.rewardMinCredit !== null && data.rewardMinCredit !== undefined) {
@@ -632,7 +591,7 @@ function initApp() {
     if (d.ucSignInBtn) { d.ucSignInBtn.textContent = "今日已签到"; d.ucSignInBtn.classList.add("done"); }
     if (d.signInStatus) d.signInStatus.textContent = "今日已完成签到";
     if (d.ucSigned) d.ucSigned.textContent = "已签到";
-    mirror("[data-sign-status]", "已签到");
+    window.ConsoleShared.mirror("[data-sign-status]", "已签到");
   }
 
   // ---- Chat 对话 ----
@@ -949,7 +908,7 @@ function initApp() {
   d.drawerOverlay.onclick = closeLottery;
   d.lotteryDrawer.inert = true;
   document.querySelectorAll("[data-open-lottery]").forEach(function(btn) { btn.onclick = openLottery; });
-  qs("#refreshDrawHistoryBtn").onclick = renderDrawHistory;
+  qs("#refreshDrawHistoryBtn").onclick = histories.renderDrawHistory;
   qs("#refreshOverviewBtn").onclick = function() { loadDisplayConfig(); loadCampaign(); workspace.refreshPricing(); };
   qs("#refreshWalletBtn").onclick = function() { loadCampaign(); loadExchangeSku(); histories.renderCreditLedger(); };
   d.drawBtn.onclick = draw;
