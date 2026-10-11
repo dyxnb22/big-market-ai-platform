@@ -5,13 +5,20 @@
     "dev:web": "vite --config vite.config.ts",
     "build:web": "vite build --config vite.config.ts",
     "typecheck:web": "tsc -p tsconfig.json",
-    "preview:web": "vite preview --config vite.config.ts"
+    "preview:web": "vite preview --config vite.config.ts",
+    "lint": "eslint big-market-web",
+    "test:unit": "vitest run"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.54.0",
     "@types/node": "24.19.1",
+    "eslint": "^10.12.0",
+    "globals": "^17.13.0",
+    "happy-dom": "^20.14.6",
     "typescript": "7.0.2",
-    "vite": "8.3.2"
+    "vite": "8.3.2",
+    "vitest": "^5.0.3"
   },
   "engines": {
     "node": ">=22.12.0"

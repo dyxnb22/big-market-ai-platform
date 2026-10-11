@@ -1,0 +1,72 @@
+# JDK 21 与 Spring Boot 4 升级评估（2026-10-11）
+
+状态：**第一步（JDK 21）已于 2026-10-11 在工作树执行完毕**：enforcer 放宽 `[17,22)`、
+Dockerfile 切换 `temurin:21-jre-jammy`（digest 固定）、surefire 与运行镜像的 `--add-opens`
+已全部移除（JDK 21 上实测 Dubbo Hessian2 无需模块开放，337 项测试 + smoke 20/20 + 抽奖发奖
+E2E 全绿）、market/chatbot 启用虚拟线程（env 可关）。第二步（Boot 4）仍为评估。
+当前基线为 **Java 21（运行时）+ Spring Boot 3.5.16 + Spring Cloud 2025.0.3**（见 `docs/LEARNING-FREEZE.md`）。
+本工作树已把可独立升级的三方件全部推到当前线（jjwt 0.13 / Guava 33.7.2 / commons-codec 1.22.1 /
+nacos-client 3.2.4 / Retrofit 3.0 / springdoc 2.8.17 / Redisson 3.45.1），为升级扫清了外围。
+
+## 1. 为什么分两步
+
+Spring Boot 4.0（2025-11 发布，Framework 7）**要求 Java 21+ 基线**，因此必须先做 JDK 升级。
+两步各自有独立验收口径，混在一次迁移里出问题时无法归因。
+
+## 2. 第一步：Java 17 → 21（仍在 Boot 3.5）
+
+### 需要改动的点
+
+| 位置 | 现状 | 改动 |
+| --- | --- | --- |
+| 根 pom enforcer | `requireJavaVersion [17,18)` | 放宽到 `[17,22)`（允许 17 与 21 双跑） |
+| `Dockerfile.service` | `eclipse-temurin:17-jre-jammy`（digest 固定） | 换 `21-jre-noble` 并重新固定 digest |
+| surefire `argLine` | `--add-opens java.lang/java.math/java.util`（Dubbo Hessian2 临时项） | 在 21 上实测是否仍需要；若 Dubbo 3.3.6 已适配则整体移除 |
+| `Dockerfile.service` `JAVA_OPTS` | 同上三组 `--add-opens` | 与 surefire 同步移除 |
+| CI（build-verify.yml） | `java-version: "17"` | 可选：17/21 双矩阵跑 verify |
+| 虚拟线程 | 未启用 | `spring.threads.virtual.enabled=true`（建议先只给 chatbot / market 开，观察） |
+
+### 已知风险
+
+- **Dubbo Hessian2 序列化**是唯一的 `--add-opens` 依赖方。两处注解都写明“待 Dubbo 完成 JDK 17 适配后移除”；
+  在 21 上的正确验证方式是：用 JDK21 构建镜像后跑完整 `acceptance.sh`（含真实抽奖到账 E2E），
+  移除 `--add-opens` 后若启动或 RPC 解码失败即回退。这是钱路径，必须以 E2E 为准，不能只看健康检查。
+- MyBatis / Redisson / springdoc 2.8.x 均官方支持 21，无需动作。
+- Lombok 1.18.38 支持 21。
+
+### 验收
+
+`mvn -B verify`（JDK21）+ `./scripts/acceptance.sh --reuse --start-stack` 两轮 + 移除 `--add-opens` 后复跑。
+
+## 3. 第二步：Spring Boot 4.0/4.1 + Spring Cloud 2025.1（Oakwood）
+
+### 依赖适配矩阵（以官方发布为准，升级前逐项核实）
+
+| 组件 | 现状 | Boot 4 对应版本 | 备注 |
+| --- | --- | --- | --- |
+| Spring Boot | 3.5.16 | 4.1.x（2026-06 起） | Jakarta EE 11、Framework 7、JSpecify null-safety |
+| Spring Cloud | 2025.0.3 | 2025.1.x | 兼容 Boot 4.0.x/4.1.x；注意 2025.0 与 Boot 4.0.1+ 不兼容的历史坑 |
+| springdoc | 2.8.17 | 3.1.x | 中央仓库已有 3.1.1 |
+| mybatis-spring-boot | 3.0.5 | 需确认 4.x 线 GA 情况 | **最大不确定点**；db-router 插件与 mybatis core 版本需同步 |
+| Dubbo | 3.3.6 | 3.3.x 继续可用（需实测 Boot 4 自动配置） | Hessian2 + `--add-opens` 问题同样适用 |
+| XXL-Job core | 2.5.0 | 2.5.0（框架无关） | 建议同窗口升 3.4（数据模型向前兼容） |
+| jjwt / Redisson / Retrofit | 已在当前线 | 不变 | |
+
+### Boot 4 对本仓库的实质收益
+
+- **内置 API 版本管理**（Framework 7）：现有 `/api/v1` 网关前缀可以下沉为框架能力。
+- JSpecify null-safety：与 domain 层大量 builder 风格代码契合。
+- Spring Cloud Gateway（2025.1）与 resilience4j 配置沿用。
+
+### 建议顺序与验收
+
+1. JDK 21（Boot 3.5.16 不动）→ 全量验收，观察一周。
+2. Boot 3.5.16 → 4.0.x（Spring Cloud 2025.1.x、springdoc 3.1.x、mybatis 4.x 同步）→
+   全量 `mvn verify` + fresh/secure 双口径 acceptance + 47 项 Playwright 两轮。
+3. 4.0 → 4.1 属补丁级节奏，交给 Renovate 月度 major PR。
+
+## 4. 明确不做
+
+- GraalVM native-image（Dubbo Hessian2 + MyBatis XML 反射面太大）。
+- 拆物理库 / 改七服务拓扑（冻结约束）。
+- 直接跳过 JDK 21 上 Boot 4（基线不允许）。

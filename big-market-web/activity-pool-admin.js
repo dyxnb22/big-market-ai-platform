@@ -48,7 +48,7 @@
   };
   form.onsubmit = function(e) {
     e.preventDefault(); if (busy) return;
-    var draft; try { draft = JSON.parse(editor.value); } catch (error) { status.textContent = "请输入有效 JSON 草稿"; return; }
+    var draft; try { draft = JSON.parse(editor.value); } catch { status.textContent = "请输入有效 JSON 草稿"; return; }
     busy = true;
     safeRequest("/raffle/erp/activity-pools", {method: "POST", body: JSON.stringify(draft)})
       .then(function(r) { status.textContent = "草稿 " + r.data.activityId + " 已保存，最坏发行 " + r.data.maximumCredit + " P；可预留预算并发布。"; })

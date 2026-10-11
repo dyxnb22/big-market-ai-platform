@@ -153,7 +153,7 @@ async function loadActivity() {
     if (displayState?.data?.configValue) {
       dom.activityStateInput.value = displayState.data.configValue;
     }
-  } catch (e) { /* 使用默认值。 */ }
+  } catch { /* 使用默认值。 */ }
   if (dom.activityStateInput.tagName === "SELECT") {
     var opt = dom.activityStateInput.querySelector('option[value="' + dom.activityStateInput.value + '"]');
     if (!opt) dom.activityStateInput.value = "online";
@@ -350,7 +350,7 @@ async function refreshOps() {
   opsDom.opsUser.textContent = auth.userId || "-";
 
   // 1. Gateway 健康状态。
-  var gwOk = false;
+  var gwOk;
   try {
     var res = await fetch(gatewayBase + "/actuator/health");
     var data = await res.json();
@@ -365,7 +365,7 @@ async function refreshOps() {
   }
 
   // 2. 登录 API 可达性（OPTIONS 预检）。
-  var loginOk = false;
+  var loginOk;
   try {
     var optRes = await fetch(CONFIG.API_BASE + "/auth/login", {method: "OPTIONS"});
     loginOk = optRes.ok || optRes.status === 200;
@@ -415,7 +415,7 @@ async function refreshOps() {
       var status = sr.ok ? "UP" : "DOWN";
       var detail = sr.status;
       if (sr.headers.get("content-type") && sr.headers.get("content-type").includes("json")) {
-        try { var sj = await sr.clone().json(); status = sj.status === "UP" ? "UP" : (sj.code === "0000" ? "UP" : "ERR"); detail = sj.status || sj.code || sr.status; } catch(e2) { /* 忽略解析失败。 */ }
+        try { var sj = await sr.clone().json(); status = sj.status === "UP" ? "UP" : (sj.code === "0000" ? "UP" : "ERR"); detail = sj.status || sj.code || sr.status; } catch { /* 忽略解析失败。 */ }
       }
       rows += "<tr><td>" + esc(svc.name) + "</td><td class='" + (status === "UP" ? "ops-ok" : "ops-fail") + "'>" + status + "</td><td>" + esc(detail) + "</td></tr>";
     } catch (e) {

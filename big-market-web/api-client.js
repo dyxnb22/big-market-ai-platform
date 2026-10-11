@@ -10,7 +10,7 @@ function readAuth() {
     localStorage.removeItem(CONFIG.AUTH_KEY);
     var v = sessionStorage.getItem(CONFIG.AUTH_KEY);
     return v ? JSON.parse(v) : {token: "", userId: ""};
-  } catch (e) { return {token: "", userId: ""}; }
+  } catch { return {token: "", userId: ""}; }
 }
 
 function saveAuth(token, userId) {

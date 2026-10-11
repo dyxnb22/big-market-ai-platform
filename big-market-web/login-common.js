@@ -10,7 +10,7 @@
       try {
         var url = new URL(r, location.href);
         if (url.origin === location.origin) return url.pathname + url.search + url.hash;
-      } catch (e) {}
+      } catch {}
     }
     return defaultPath;
   }

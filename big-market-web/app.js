@@ -376,7 +376,7 @@ function initApp() {
 
   function readJson(key, fallback) {
     try { var v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; }
-    catch (e) { return fallback; }
+    catch { return fallback; }
   }
 
   function defaultChats() {

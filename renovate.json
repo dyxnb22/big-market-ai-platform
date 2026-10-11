@@ -1,0 +1,40 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "timezone": "Asia/Shanghai",
+  "schedule": ["before 6am on monday"],
+  "rangeStrategy": "bump",
+  "labels": ["dependencies"],
+  "packageRules": [
+    {
+      "description": "Maven/npm 补丁与小版本升级批量合并为一个 PR",
+      "matchManagers": ["maven", "npm"],
+      "matchUpdateTypes": ["patch", "minor"],
+      "groupName": "patch and minor dependency updates"
+    },
+    {
+      "description": "主版本升级单独成 PR，按月节奏评审",
+      "matchManagers": ["maven", "npm"],
+      "matchUpdateTypes": ["major"],
+      "groupName": "major dependency updates",
+      "schedule": ["before 6am on the first day of the month"]
+    },
+    {
+      "description": "Spring 系列升级需要跑完整验收，不批量",
+      "matchSourceUrlPrefixes": [
+        "https://github.com/spring-projects/spring-boot",
+        "https://github.com/spring-cloud"
+      ],
+      "groupName": null,
+      "schedule": ["before 6am on the first day of the month"]
+    }
+  ],
+  "vulnerabilityAlerts": {
+    "enabled": true,
+    "labels": ["security"]
+  },
+  "lockFileMaintenance": {
+    "enabled": true,
+    "schedule": ["before 6am on monday"]
+  }
+}
