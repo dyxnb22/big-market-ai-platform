@@ -2,7 +2,7 @@ package com.dyx.market.infrastructure.adapter.port;
 
 import com.dyx.market.types.util.JsonUtils;
 import com.dyx.market.domain.award.adapter.port.IAwardPort;
-import com.dyx.market.infrastructure.gateway.IOpenAIAccountService;
+import com.dyx.market.infrastructure.gateway.OpenAIAccountClient;
 import com.dyx.market.infrastructure.gateway.dto.AdjustQuotaRequestDTO;
 import com.dyx.market.infrastructure.gateway.dto.AdjustQuotaResponseDTO;
 import com.dyx.market.types.common.Response;
@@ -11,7 +11,6 @@ import com.dyx.market.types.exception.AppException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
-import retrofit2.Call;
 
 import jakarta.annotation.Resource;
 
@@ -30,7 +29,7 @@ public class AwardPort implements IAwardPort {
     private String bigMarketAppToken;
 
     @Resource
-    private IOpenAIAccountService openAIAccountService;
+    private OpenAIAccountClient openAIAccountClient;
 
     @Override
     public void adjustAmount(String userId, Integer increaseQuota) throws Exception {
@@ -42,8 +41,7 @@ public class AwardPort implements IAwardPort {
                     .increaseQuota(increaseQuota)
                     .build();
 
-            Call<Response<AdjustQuotaResponseDTO>> call = openAIAccountService.adjustQuota(requestDTO);
-            Response<AdjustQuotaResponseDTO> response = call.execute().body();
+            Response<AdjustQuotaResponseDTO> response = openAIAccountClient.adjustQuota(requestDTO);
             log.info("请求OpenAI应用账户调额接口完成 userId:{} increaseQuota:{} response:{}", userId, increaseQuota, JsonUtils.toJSONString(response));
 
             if (response == null || !ResponseCode.SUCCESS.getCode().equals(response.getCode())) {
