@@ -3,7 +3,7 @@
  * 依赖：config.js → api-client.js；鉴权 Token 仅存 sessionStorage（CONFIG.AUTH_KEY）。
  */
 var auth = readAuth();
-var CHAT_KEY = "lucky-draw-chats-" + (auth.userId || "anon");
+var CHAT_KEY = window.ConsoleShared.chatKeyFor(auth.userId);
 
 function showLanding() {
   document.body.classList.add("page-landing");
@@ -116,7 +116,7 @@ function initApp() {
   };
 
   function qs(sel) { return document.querySelector(sel); }
-  var chatState = readJson(CHAT_KEY, defaultChats());
+  var chatState = window.ConsoleShared.readJson(CHAT_KEY, window.ConsoleShared.defaultChats());
   var awards = [];
   var rotation = 0;
   var loadCampaignSeq = 0;
@@ -157,18 +157,14 @@ function initApp() {
     renderCreditLedger();
   });
 
-  function mirror(selector, value) {
-    document.querySelectorAll(selector).forEach(function(el) { el.textContent = value; });
-  }
-
   function showCreditBalance(value) {
     creditBalanceKnown = value !== null && value !== undefined && String(value).trim() !== ""
       && Number.isFinite(Number(value));
     var text = creditBalanceKnown ? String(value) : "—";
     d.creditMetric.textContent = d.ucCredit.textContent = text;
     d.creditDisplay.textContent = "积分: " + text;
-    mirror("[data-credit-balance]", text);
-    mirror("[data-balance-status]", creditBalanceKnown ? "已核实当前余额" : "余额暂时无法确认，请刷新重试");
+    window.ConsoleShared.mirror("[data-credit-balance]", text);
+    window.ConsoleShared.mirror("[data-balance-status]", creditBalanceKnown ? "已核实当前余额" : "余额暂时无法确认，请刷新重试");
     updateExchangeBtn();
   }
 
@@ -308,11 +304,7 @@ function initApp() {
     });
   }
 
-  function isMetricPlaceholder(text) {
-    if (text == null) return true;
-    var t = String(text).trim();
-    return t === "" || t === "-" || t === "—" || t === "加载中" || t === "加载中...";
-  }
+  // isMetricPlaceholder / mirror / readJson / chatKeyFor / defaultChats 已迁至 src/console-shared.ts。
 
   function setMetricsLoading(loading) {
     metricsLoading = loading;
@@ -324,14 +316,14 @@ function initApp() {
     }
     [d.surplusMetric, d.dayMetric, d.creditMetric, d.ucCredit, d.ucSurplus].forEach(function(el) {
       if (!el) return;
-      if (isMetricPlaceholder(el.textContent)) {
+      if (window.ConsoleShared.isMetricPlaceholder(el.textContent)) {
         el.textContent = "加载中";
         el.classList.add("loading");
       }
     });
     if (d.creditDisplay) {
       var cur = d.creditDisplay.textContent.replace(/^积分:\s*/, "");
-      if (isMetricPlaceholder(cur)) d.creditDisplay.textContent = "积分: ...";
+      if (window.ConsoleShared.isMetricPlaceholder(cur)) d.creditDisplay.textContent = "积分: ...";
     }
   }
 
@@ -343,7 +335,7 @@ function initApp() {
         var data = r.data;
         if (d.activityLabel) {
           d.activityLabel.textContent = data.title || ("活动 " + CONFIG.ACTIVITY_ID);
-          mirror("[data-activity-title]", d.activityLabel.textContent);
+          window.ConsoleShared.mirror("[data-activity-title]", d.activityLabel.textContent);
         }
         if (d.activityCopy) {
           d.activityCopy.textContent = data.copy || "";
@@ -352,7 +344,7 @@ function initApp() {
         chatbotEnabled = data.chatbotEnabled !== false;
         applyChatbotGate();
         activityDisplayReady = data.state === "online" || data.state === "active";
-        mirror("[data-activity-status]", activityDisplayReady ? "活动开放中" : "活动准备中");
+        window.ConsoleShared.mirror("[data-activity-status]", activityDisplayReady ? "活动开放中" : "活动准备中");
         applyActivityGate(data.state);
       })
       .catch(function() {
@@ -362,41 +354,15 @@ function initApp() {
       });
   }
 
-  function readJson(key, fallback) {
-    try { var v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; }
-    catch { return fallback; }
-  }
-
-  function defaultChats() {
-    var id = crypto.randomUUID();
-    return { activeId: id, conversations: [{ id: id, title: "新的对话", messages: [] }] };
-  }
   function saveChats() { localStorage.setItem(CHAT_KEY, JSON.stringify(chatState)); }
 
-  // ---- 健康检查（经 gateway）——仅在 loadCampaign 尚未设置业务状态时更新。
-  // loadCampaign 调用 setConnStatus 同时写入样式和文本，因此最近一次 API 返回业务错误时，
-  // 不能让这个轻量检查的绿色圆点覆盖业务错误提示。
-  function healthCheck() {
-    fetch(CONFIG.API_BASE.replace(/\/api\/v1\/?$/, "") + "/actuator/health")
-      .then(function(r) { return r.json(); })
-      .then(function(data) {
-        var up = data.status === "UP";
-        // 只有当前文本仍是默认状态时才更新；loadCampaign 设置的业务错误
-        //（例如“加载积分失败”）优先级更高。
-        var cur = d.apiStatusText.textContent;
-        if (cur === "已连接" || cur === "未连接" || cur === "连接中") {
-          d.apiStatusDot.className = "status-dot" + (up ? " online" : "");
-          d.apiStatusText.textContent = up ? "已连接" : "未连接";
-        }
-      })
-      .catch(function() {
-        var cur = d.apiStatusText.textContent;
-        if (cur === "已连接" || cur === "未连接" || cur === "连接中") {
-          d.apiStatusDot.className = "status-dot";
-          d.apiStatusText.textContent = "未连接";
-        }
-      });
-  }
+  // ---- 健康检查（经 gateway）——已迁至 src/console-ops.ts（TS 检查）。
+  // 优先级规则（不覆盖 loadCampaign 的业务错误提示）随模块走。
+  var consoleOps = window.ConsoleOps.mountHealthCheck({
+    apiBase: CONFIG.API_BASE,
+    statusDot: d.apiStatusDot,
+    statusText: d.apiStatusText
+  });
 
   // ---- 鉴权界面 ----
   d.userNameBadge.textContent = auth.userId || "用户";
@@ -1062,7 +1028,7 @@ function initApp() {
   // 活动编号就绪后才加载工作区记录，避免启动时抢用默认活动。
   renderWheel();
   renderChats();
-  healthCheck();
+  consoleOps.run();
   resolveActivityId()
     .then(function() { return loadDisplayConfig(); })
     .then(function() {
@@ -1073,5 +1039,5 @@ function initApp() {
       workspaceReady = true;
     })
     .catch(function(){});
-  setInterval(healthCheck, 8000);
+  setInterval(consoleOps.run, 8000);
 }
