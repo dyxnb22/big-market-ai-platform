@@ -3,6 +3,14 @@ package com.dyx.market.domain.auth.service;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
+import com.nimbusds.jose.JWSAlgorithm;
+import com.nimbusds.jose.JWSHeader;
+import com.nimbusds.jose.crypto.MACSigner;
+import com.nimbusds.jwt.JWTClaimsSet;
+import com.nimbusds.jwt.SignedJWT;
+import com.dyx.market.domain.auth.util.JwtTokenUtils;
+import java.time.Instant;
+import java.util.Date;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
@@ -52,6 +60,20 @@ public class AuthSessionValidationTest {
         }
         ReflectionTestUtils.setField(auth,"sessionPolicy",(AuthSessionPolicy)id->{throw new IllegalStateException("unreachable");});
         assertFalse(auth.checkToken(original));
+    }
+
+    @Test public void aLoggedOutTokenCannotReviveAfterItsRevocationRecordExpires() throws Exception {
+        String secret = "session-fixture-secret-at-least-32-bytes";
+        Instant expired = Instant.now().minusSeconds(1);
+        String jti = "logged-out-session";
+        SignedJWT jwt = new SignedJWT(new JWSHeader(JWSAlgorithm.HS256), new JWTClaimsSet.Builder()
+                .subject("account-id").claim("openId", "account-id").claim("tokenVersion", 1L)
+                .jwtID(jti).issueTime(Date.from(expired.minusSeconds(60)))
+                .expirationTime(Date.from(expired)).build());
+        jwt.sign(new MACSigner(JwtTokenUtils.buildSigningKey(secret)));
+        revoked.revoke(jti, expired.toEpochMilli());
+        assertFalse(revoked.isRevoked(jti), "The revocation record has reached the original token expiry");
+        assertFalse(auth.checkToken(jwt.serialize()), "An active account must not revive its logged-out expired token");
     }
 
     private static AuthSession session(String id,String status,long version,boolean initialized) {

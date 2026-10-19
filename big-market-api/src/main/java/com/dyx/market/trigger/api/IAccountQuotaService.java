@@ -12,7 +12,8 @@ import com.dyx.market.trigger.api.response.Response;
  * 跨服务 Dubbo 接口：活动账户额度（quota）操作。
  *
  * <p>接口定义在本模块；Provider 实现在 big-market-account-service。
- * market-service 现有调用方仍走进程内领域服务，尚未默认路由到远程。</p>
+ * Docker Profile 的 market-service 调用方经 account RPC 写额度；
+ * local/test Profile 使用进程内适配器，两种路径的事务边界分别说明。</p>
  */
 public interface IAccountQuotaService {
 
@@ -26,7 +27,7 @@ public interface IAccountQuotaService {
     /**
      * 将额度订单标记为已发货（到账）。
      *
-     * <p>默认实现；默认配置下无写流量路由到远程。</p>
+     * <p>Docker 调用方经 account RPC 发货；同一 outBusinessNo 重复确认保持幂等。</p>
      */
     Response<Boolean> updateOrder(AccountQuotaUpdateOrderRequestDTO request);
 
@@ -61,7 +62,7 @@ public interface IAccountQuotaService {
      * 抽奖确认后扣减额度计数器（总/月/日）。
      *
      * <p>幂等：相同 outBusinessNo 重复调用安全；原号已回滚时拒绝再次扣减。
-     * 启用服务化模式时需 account-service 幂等台账 DDL 及冒烟验证。</p>
+     * Docker 路径要求 account 幂等台账 DDL，并核对原业务号的真实额度效果。</p>
      */
     Response<Boolean> decrementQuota(AccountQuotaDecrementRequestDTO request);
 
@@ -69,7 +70,7 @@ public interface IAccountQuotaService {
      * 回滚先前扣减的额度（Saga 补偿）。
      *
      * <p>即使对应 decrementQuota 从未执行也可安全调用；成功前持久封闭原号的迟到扣减。
-     * 启用服务化模式时需 account-service 幂等台账 DDL 及冒烟验证。</p>
+     * Docker 路径要求 account 幂等台账 DDL，并验证原号取消挡住迟到扣减。</p>
      */
     Response<Boolean> rollbackQuota(AccountQuotaRollbackRequestDTO request);
 

@@ -18,7 +18,6 @@ import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.KeyUse;
 import com.nimbusds.jose.jwk.OctetSequenceKey;
 import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
-import com.nimbusds.jose.proc.SecurityContext;
 
 /**
  * 鉴权抽象基类：基于 HS256 的 JWT 签发、解析与校验（Nimbus 实现，与 starter-web 校验端同栈）。
@@ -40,9 +39,7 @@ public abstract class AbstractAuthService implements IAuthService {
                 .algorithm(JWSAlgorithm.HS256)
                 .build();
         this.jwtEncoder = new NimbusJwtEncoder(new ImmutableJWKSet<>(new JWKSet(jwk)));
-        this.jwtDecoder = NimbusJwtDecoder.withSecretKey(this.signingKey)
-                .macAlgorithm(MacAlgorithm.HS256)
-                .build();
+        this.jwtDecoder = JwtTokenUtils.decoderFor(jwtSecret);
     }
 
     /**

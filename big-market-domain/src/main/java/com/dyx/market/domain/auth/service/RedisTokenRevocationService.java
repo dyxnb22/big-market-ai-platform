@@ -22,14 +22,14 @@ public class RedisTokenRevocationService implements ITokenRevocationService {
 
     @Override
     public void revoke(String jti, long expiresAtMillis) {
-        long ttlSeconds = Math.max(1, (expiresAtMillis - System.currentTimeMillis()) / 1000);
+        long ttlMillis = Math.max(1, expiresAtMillis - System.currentTimeMillis());
         String key = REVOKED_KEY_PREFIX + jti;
         try {
             Object bucket = redissonClient.getClass().getMethod("getBucket", String.class)
                     .invoke(redissonClient, key);
             bucket.getClass().getMethod("set", Object.class, long.class, java.util.concurrent.TimeUnit.class)
-                    .invoke(bucket, "revoked", ttlSeconds, java.util.concurrent.TimeUnit.SECONDS);
-            log.info("[RedisTokenRevocationService] revoked jti:{} ttl:{}s", jti, ttlSeconds);
+                    .invoke(bucket, "revoked", ttlMillis, java.util.concurrent.TimeUnit.MILLISECONDS);
+            log.info("[RedisTokenRevocationService] revoked jti:{} ttl:{}ms", jti, ttlMillis);
         } catch (Exception e) {
             log.error("[RedisTokenRevocationService] failed to revoke jti:{}", jti, e);
             throw new IllegalStateException("Failed to revoke token in Redis", e);

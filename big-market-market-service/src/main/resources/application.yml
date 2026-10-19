@@ -38,6 +38,10 @@ app:
     enforce: ${APP_INTERNAL_RPC_ENFORCE:false}
 
 spring:
+  autoconfigure:
+    exclude:
+      # 使用 Boot 4 的 Tracer/Exporter；Dubbo 3.3 的旧 OTel 配置会重复注册同名 Bean。
+      - org.apache.dubbo.spring.boot.autoconfigure.observability.otel.OpenTelemetryAutoConfiguration
   application:
     name: big-market-market-service
   threads:
@@ -188,9 +192,11 @@ management:
   tracing:
     sampling:
       probability: ${TRACING_SAMPLING:1.0}
-  otlp:
+  opentelemetry:
     tracing:
-      endpoint: ${OTLP_ENDPOINT:http://127.0.0.1:4318/v1/traces}
+      export:
+        otlp:
+          endpoint: ${OTLP_ENDPOINT:http://127.0.0.1:4318/v1/traces}
   endpoints:
     web:
       exposure:

@@ -1,8 +1,13 @@
 package com.dyx.market.domain.auth.util;
 
 import com.dyx.market.types.util.JsonUtils;
+import com.nimbusds.jose.JWSAlgorithm;
+import com.nimbusds.jose.proc.SecurityContext;
+import com.nimbusds.jwt.proc.DefaultJWTProcessor;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtTimestampValidator;
+import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 
 import javax.crypto.SecretKey;
@@ -10,10 +15,14 @@ import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Duration;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
- * JWT 请求头解析与 HS256 验签工具，与 {@link com.dyx.market.domain.auth.service.AbstractAuthService} 密钥派生一致。
+ * JWT 请求头解析与验签工具，与 {@link com.dyx.market.domain.auth.service.AbstractAuthService} 密钥派生一致。
  * <p>
  * 签发与解析统一使用 Nimbus（Spring Security 自带），栈内不再有第二套 JWT 实现。
  */
@@ -58,9 +67,20 @@ public final class JwtTokenUtils {
     }
 
     public static NimbusJwtDecoder decoderFor(String jwtSecret) {
-        return NimbusJwtDecoder.withSecretKey(buildSigningKey(jwtSecret))
-                .macAlgorithm(org.springframework.security.oauth2.jose.jws.MacAlgorithm.HS256)
-                .build();
+        SecretKey key = buildSigningKey(jwtSecret);
+        Set<JWSAlgorithm> algorithms = new HashSet<>(Set.of(JWSAlgorithm.HS256));
+        // 兼容本密钥在 JJWT 迁移前实际使用的算法；新令牌仍固定签发 HS256。
+        int keyBytes = key.getEncoded().length;
+        if (keyBytes >= 64) algorithms.add(JWSAlgorithm.HS512);
+        else if (keyBytes >= 48) algorithms.add(JWSAlgorithm.HS384);
+        DefaultJWTProcessor<SecurityContext> processor = new DefaultJWTProcessor<>();
+        processor.setJWSKeySelector((header, context) -> algorithms.contains(header.getAlgorithm())
+                ? List.of(key) : List.of());
+        // Spring 统一校验 claims，避免 Nimbus 与 Spring 各自使用不同的过期容差。
+        processor.setJWTClaimsSetVerifier((claims, context) -> { });
+        NimbusJwtDecoder decoder = new NimbusJwtDecoder(processor);
+        decoder.setJwtValidator(JwtValidators.createDefaultWithValidators(new JwtTimestampValidator(Duration.ZERO)));
+        return decoder;
     }
 
     /** 供日志等场景的紧凑序列化；仅输出白名单字段，避免整段 claim 进日志。 */

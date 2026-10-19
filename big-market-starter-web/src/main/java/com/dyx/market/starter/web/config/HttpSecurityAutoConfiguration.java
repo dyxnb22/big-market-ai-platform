@@ -13,8 +13,6 @@ import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
-import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
-import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.security.web.SecurityFilterChain;
@@ -84,11 +82,7 @@ public class HttpSecurityAutoConfiguration {
         return http.build();
     }
     static NimbusJwtDecoder jwtDecoder(String secret) {
-        var key = JwtTokenUtils.buildSigningKey(secret);
-        // 签发端（AbstractAuthService）固定 HS256；<32 字节的密钥由 buildSigningKey SHA-256 拉伸到 256 位。
-        var decoder = NimbusJwtDecoder.withSecretKey(key).macAlgorithm(MacAlgorithm.HS256).build();
-        decoder.setJwtValidator(JwtValidators.createDefault());
-        return decoder;
+        return JwtTokenUtils.decoderFor(secret);
     }
     private static boolean validOperational(HttpServletRequest request, String expected) {
         if (expected == null || expected.isBlank()) return false;

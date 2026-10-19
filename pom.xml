@@ -82,7 +82,7 @@
                 <artifactId>mybatis-spring-boot-starter</artifactId>
                 <version>${mybatis-spring-boot.version}</version>
             </dependency>
-            <!-- 让显式使用的 MyBatis 核心版本（db-router 插件）与 starter 3.0.5 保持一致。 -->
+            <!-- db-router 插件与 MyBatis starter 4.1.0 共用显式 MyBatis core 3.5.19。 -->
             <dependency>
                 <groupId>org.mybatis</groupId>
                 <artifactId>mybatis</artifactId>
@@ -128,7 +128,7 @@
                 <artifactId>bcprov-jdk18on</artifactId>
                 <version>${bouncycastle.version}</version>
             </dependency>
-            <!-- OpenAPI 文档：仅 HTTP 服务引入；Boot 3.5 对应 springdoc 2.8.x 线。 -->
+            <!-- OpenAPI 文档：仅 HTTP 服务引入；当前 Boot 4 使用 springdoc 3.1.x。 -->
             <dependency>
                 <groupId>org.springdoc</groupId>
                 <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
