@@ -34,15 +34,23 @@ if (!auth.token) {
       showLanding();
     }
   }).then(function() {
-    // 构建产物中 console-* 模块包是 deferred 脚本，先于 DOMContentLoaded 执行；
-    // app.js 自身是解析期经典脚本，必须等该事件后再初始化，桥接才可用。
-    if (document.readyState === "loading") {
-      document.addEventListener("DOMContentLoaded", function() {
-        try { initApp(); } catch (e) { console.error("[init-debug] initApp failed:", e && e.stack || e); throw e; }
-      });
-    } else {
-      try { initApp(); } catch (e) { console.error("[init-debug] initApp failed:", e && e.stack || e); throw e; }
+    function whenModulesReady(cb) {
+      function check() {
+        if (window.ConsoleGame && window.ConsoleOps && window.ConsoleHistories && window.ConsoleShared) {
+          cb();
+        } else {
+          setTimeout(check, 16);
+        }
+      }
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", check);
+      } else {
+        check();
+      }
     }
+    whenModulesReady(function() {
+      try { initApp(); } catch (e) { console.error("[init-debug] initApp failed:", e && e.stack || e); }
+    });
   }).catch(function(e) {
     if (e.code && e.code !== "0009") {
       clearAuth();
@@ -426,7 +434,11 @@ function initApp() {
       }).then(function(r) {
         if (seq !== loadCampaignSeq) return;
         game.setAwards(r.data || []);
-      }).catch(function() { if (seq === loadCampaignSeq) errors.push("加载奖品列表失败"); })
+      }).catch(function() {
+        if (seq !== loadCampaignSeq) return;
+        game.setAwards(null);
+        errors.push("加载奖品列表失败");
+      })
     );
     return Promise.all(proms).finally(function() {
       if (seq !== loadCampaignSeq) return;
@@ -550,6 +562,12 @@ function initApp() {
   window._lottery = function() { game.openLottery(); };
 
   // ===== 事件绑定 =====
+  document.addEventListener("console:refresh", function() {
+    if (!workspaceReady) return;
+    var page = workspace.activePage();
+    if (page === "overview") loadDisplayConfig();
+    refreshWorkspace(page, true);
+  });
   d.userMenuBtn.onclick = openUserCenter;
   d.userCenterBtn.onclick = openUserCenter;
   d.lotteryDrawer.inert = true;
@@ -577,10 +595,45 @@ function initApp() {
 
   // 重命名对话框。
 
-  // Chat 对话。
+  // 首页 AI 对话快捷输入岛与建议胶囊
+  var quickChatForm = qs("#quickChatForm");
+  var quickChatInput = qs("#quickChatInput");
+  if (quickChatForm && quickChatInput) {
+    quickChatForm.onsubmit = function(e) {
+      e.preventDefault();
+      var text = quickChatInput.value.trim();
+      if (!text) return;
+      quickChatInput.value = "";
+      workspace.go("chat");
+      setTimeout(function() {
+        if (d.msgInput) {
+          d.msgInput.value = text;
+          if (d.chatForm) d.chatForm.requestSubmit();
+        }
+      }, 80);
+    };
+  }
+  document.querySelectorAll("[data-prompt]").forEach(function(btn) {
+    btn.onclick = function() {
+      var prompt = btn.getAttribute("data-prompt");
+      if (!prompt) return;
+      workspace.go("chat");
+      setTimeout(function() {
+        if (d.msgInput) {
+          d.msgInput.value = prompt;
+          if (d.chatForm) d.chatForm.requestSubmit();
+        }
+      }, 80);
+    };
+  });
+  var overviewSignInBtn = qs("#overviewSignInBtn");
+  if (overviewSignInBtn) {
+    overviewSignInBtn.onclick = function() {
+      if (d.signInBtn) d.signInBtn.click();
+    };
+  }
 
   // 全局快捷键已随聊天/抽奖域迁至 src/console-game.ts。
-
   // 活动编号就绪后才加载工作区记录，避免启动时抢用默认活动。
   game.renderWheel();
   game.renderChats();

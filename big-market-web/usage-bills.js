@@ -143,16 +143,79 @@ window.UsageBills = (function() {
       detail.appendChild(btn); row.appendChild(detail);
       return row;
     }
-    function empty(message) {
-      var row = node("tr"), cell = node("td", "table-empty", message); cell.colSpan = 6;
-      row.appendChild(cell); list.replaceChildren(row);
+    function skeleton() {
+      list.replaceChildren();
+      for (var i = 0; i < 3; i++) {
+        var tr = node("tr", "table-skeleton-row");
+        tr.setAttribute("aria-hidden", "true");
+        var tdTime = node("td");
+        var skTime = node("div", "skeleton-shimmer");
+        skTime.style.width = "120px"; skTime.style.height = "14px";
+        tdTime.appendChild(skTime);
+        var tdModel = node("td");
+        var skModel = node("div", "skeleton-shimmer");
+        skModel.style.width = "100px"; skModel.style.height = "14px"; skModel.style.marginBottom = "6px";
+        var skState = node("div", "skeleton-shimmer");
+        skState.style.width = "60px"; skState.style.height = "10px";
+        tdModel.append(skModel, skState);
+        var tdQuoted = node("td", "numeric");
+        var skQuoted = node("div", "skeleton-shimmer");
+        skQuoted.style.width = "48px"; skQuoted.style.height = "14px";
+        tdQuoted.appendChild(skQuoted);
+        var tdNet = node("td", "numeric");
+        var skNet = node("div", "skeleton-shimmer");
+        skNet.style.width = "48px"; skNet.style.height = "14px";
+        tdNet.appendChild(skNet);
+        var tdStatus = node("td");
+        var skStatus = node("div", "skeleton-shimmer");
+        skStatus.style.width = "54px"; skStatus.style.height = "20px"; skStatus.style.borderRadius = "100px";
+        tdStatus.appendChild(skStatus);
+        var tdDetail = node("td");
+        var skDetail = node("div", "skeleton-shimmer");
+        skDetail.style.width = "50px"; skDetail.style.height = "14px";
+        tdDetail.appendChild(skDetail);
+        tr.append(tdTime, tdModel, tdQuoted, tdNet, tdStatus, tdDetail);
+        list.appendChild(tr);
+      }
+    }
+    function empty(message, onRetry) {
+      var row = node("tr");
+      var cell = node("td", "table-empty");
+      cell.colSpan = 6;
+      if (message === "暂无 AI 调用账单，开始对话后可在这里查看。") {
+        var box = node("div", "empty-state-box");
+        var iconBox = node("div", "empty-state-icon");
+        iconBox.innerHTML = '<svg class="ui-icon" aria-hidden="true"><use href="#icon-bill"/></svg>';
+        var title = node("p", "empty-state-title", "暂无调用账单");
+        var desc = node("p", "empty-state-desc", message);
+        var action = node("a", "console-button primary", "去发起 AI 对话");
+        action.href = "#chat";
+        action.setAttribute("data-nav-page", "chat");
+        box.append(iconBox, title, desc, action);
+        cell.appendChild(box);
+      } else if (onRetry) {
+        var errBox = node("div", "empty-state-box card-error-box");
+        var errIcon = node("div", "empty-state-icon error-icon");
+        errIcon.innerHTML = '<svg class="ui-icon" aria-hidden="true"><use href="#icon-alert"/></svg>';
+        var errTitle = node("p", "empty-state-title", "账单数据加载暂不可用");
+        var errDesc = node("p", "empty-state-desc", message);
+        var retryBtn = node("button", "console-button primary", "重新加载");
+        retryBtn.type = "button";
+        retryBtn.onclick = onRetry;
+        errBox.append(errIcon, errTitle, errDesc, retryBtn);
+        cell.appendChild(errBox);
+      } else {
+        cell.textContent = message;
+      }
+      row.appendChild(cell);
+      list.replaceChildren(row);
     }
     function load(reset) {
       if (loading && !reset) return;
       var current = ++generation;
       loading = true;
       refreshBtn.disabled = moreBtn.disabled = true;
-      if (reset) { cursor = null; moreBtn.hidden = true; empty("正在查询账单…"); }
+      if (reset) { cursor = null; moreBtn.hidden = true; skeleton(); }
       var path = "/chatbot/usage-bills?limit=20" + (cursor ? "&beforeId=" + encodeURIComponent(cursor) : "");
       apiRequest(path).then(function(r) {
         if (current !== generation) return;
@@ -164,7 +227,7 @@ window.UsageBills = (function() {
         moreBtn.hidden = !cursor;
       }).catch(function(e) {
         if (current !== generation) return;
-        if (reset) empty(e.message || "账单暂时无法查询，请刷新重试");
+        if (reset) empty(e.message || "账单暂时无法查询，请刷新重试", function() { load(true); });
         else toast(e.message || "更早账单加载失败");
       }).finally(function() {
         if (current !== generation) return;

@@ -11,7 +11,8 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parents[1]
-WEB = ROOT / "big-market-web"
+DIST = ROOT / "dist/big-market-web"
+WEB = DIST if DIST.exists() else ROOT / "big-market-web"
 RESPONSES = json.loads((ROOT / "tests/e2e/fixtures/console-responses.json").read_text())
 VERSION = str(int((WEB / "console.css").stat().st_mtime))
 
@@ -58,8 +59,11 @@ class Preview(http.server.SimpleHTTPRequestHandler):
         target = Path(self.translate_path(self.path))
         if target.suffix == ".html" and target.is_file():
             content = target.read_bytes().replace(b"__APP_VERSION__", VERSION.encode())
-            content = content.replace(b'<script src="./config.js',
-                                      b'<script>window.API_BASE_OVERRIDE="/api/v1";</script><script src="./config.js')
+            if b"<head>" in content:
+                content = content.replace(b"<head>", b'<head><script>window.API_BASE_OVERRIDE="/api/v1";</script>')
+            elif b'<script src="./config.js' in content:
+                content = content.replace(b'<script src="./config.js',
+                                          b'<script>window.API_BASE_OVERRIDE="/api/v1";</script><script src="./config.js')
             badge = '<div style="position:fixed;right:12px;bottom:12px;z-index:1000;padding:5px 10px;background:#fff8e9;border:1px solid #eedcaf;border-radius:6px;font:11px sans-serif;color:#87652d;pointer-events:none">界面预览 · 模拟数据</div>'
             content = content.replace(b"</body>", badge.encode() + b"</body>")
             self.send_response(200)
@@ -83,4 +87,4 @@ class Preview(http.server.SimpleHTTPRequestHandler):
 
 port = int(sys.argv[1]) if len(sys.argv) > 1 else 15174
 print(f"Fixture-only UI preview: http://127.0.0.1:{port}/login.html", flush=True)
-http.server.HTTPServer(("127.0.0.1", port), Preview).serve_forever()
+http.server.ThreadingHTTPServer(("127.0.0.1", port), Preview).serve_forever()

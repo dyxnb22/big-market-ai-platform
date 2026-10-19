@@ -38,9 +38,7 @@ window.ConsoleUI = (function() {
       sidebar.setAttribute("role", "dialog");
       sidebar.setAttribute("aria-modal", "true");
       main.inert = true;
-      requestAnimationFrame(function() {
-        if (root.classList.contains("nav-open")) closeBtn.focus();
-      });
+      closeBtn.focus();
     }
 
     function showPage(focus) {
@@ -98,9 +96,15 @@ window.ConsoleUI = (function() {
         var nodes = Array.from(sidebar.querySelectorAll('a[href], button:not(:disabled)')).filter(function(el) {
           return el.getClientRects().length > 0;
         });
-        var first = nodes[0], last = nodes[nodes.length - 1];
-        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+        if (!nodes.length) return;
+        var idx = nodes.indexOf(document.activeElement);
+        if (e.shiftKey) {
+          if (idx <= 0) { e.preventDefault(); nodes[nodes.length - 1].focus(); }
+          else { e.preventDefault(); nodes[idx - 1].focus(); }
+        } else {
+          if (idx === -1 || idx >= nodes.length - 1) { e.preventDefault(); nodes[0].focus(); }
+          else { e.preventDefault(); nodes[idx + 1].focus(); }
+        }
       }
     });
     mobile.addEventListener("change", function() { closeNav(true); });
@@ -109,6 +113,7 @@ window.ConsoleUI = (function() {
 
     function pricingCopy(value, model) {
       root.querySelectorAll("[data-pricing-copy]").forEach(function(el) { el.textContent = value; });
+      root.querySelectorAll("[data-ai-dock-pricing]").forEach(function(el) { el.textContent = value; });
       root.querySelectorAll("[data-model-label]").forEach(function(el) { el.textContent = model; });
     }
 
@@ -136,6 +141,7 @@ window.ConsoleUI = (function() {
 
     return {
       go: go,
+      navigate: go,
       activePage: function() { return active; },
       closeNavigation: function() { closeNav(false); },
       refreshPricing: refreshPricing,

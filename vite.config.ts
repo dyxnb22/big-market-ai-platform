@@ -34,7 +34,7 @@ const restoreStyles: Plugin = {
 };
 export default defineConfig({
   root: web, base: './', plugins: [legacyOutput, restoreStyles],
-  server: { host: '127.0.0.1', port: 5173, strictPort: true, proxy: { '/api': 'http://127.0.0.1:8080' } },
+  server: { host: '127.0.0.1', port: 5173, strictPort: true, proxy: { '^/api/': 'http://127.0.0.1:8080' } },
   build: { outDir: resolve(import.meta.dirname, 'dist/big-market-web'), emptyOutDir: true,
     rolldownOptions: { input: Object.fromEntries(readdirSync(web).filter(name => name.endsWith('.html')).map(name => [name.replace('.html', ''), resolve(web, name)])) } },
 });

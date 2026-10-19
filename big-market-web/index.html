@@ -35,33 +35,41 @@
     <a href="./login.html" class="landing-login-btn">登录</a>
   </header>
   <main class="landing-hero">
-    <span class="eyebrow">AI Powered Campaign</span>
-    <h1>边抽奖，边和 AI 规划下一次好运</h1>
-    <p>登录后参与轮盘抽奖、每日签到、积分兑换，还能和 DeepSeek AI 对话。</p>
+    <span class="eyebrow">AI-Powered Campaign</span>
+    <h1>好运与灵感，触手可及。</h1>
+    <p>开启幸运轮盘，参与每日签到，随时与 DeepSeek AI 智能助手探索无限灵感。</p>
     <div class="hero-actions">
       <a href="./login.html" class="hero-primary-btn">立即登录</a>
       <a href="#features" class="hero-secondary-btn">了解功能</a>
     </div>
     <div class="feature-grid" id="features">
       <div class="feature-card">
-        <div class="feature-icon">🎰</div>
+        <div class="feature-icon-badge">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/><path d="M12 3v7m0 4v7M3 12h7m4 0h7"/></svg>
+        </div>
         <strong>轮盘抽奖</strong>
-        <span>参与活动抽奖，赢取积分和奖励</span>
+        <span>幸运轮盘，赢取多重算力积分</span>
       </div>
       <div class="feature-card">
-        <div class="feature-icon">📅</div>
+        <div class="feature-icon-badge mint">
+          <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 14h.01M12 14h.01M16 14h.01"/></svg>
+        </div>
         <strong>每日签到</strong>
-        <span>每天签到获取积分，积少成多</span>
+        <span>轻点签到，每日积攒算力奖励</span>
       </div>
       <div class="feature-card">
-        <div class="feature-icon">🤖</div>
+        <div class="feature-icon-badge lilac">
+          <svg viewBox="0 0 24 24"><path d="M12 2a8 8 0 0 1 8 8c0 3.2-1.9 6-4.6 7.2L12 22l-3.4-4.8A8 8 0 0 1 4 10a8 8 0 0 1 8-8Z"/><path d="M9 10h.01M15 10h.01M9.5 14a3.5 3.5 0 0 0 5 0"/></svg>
+        </div>
         <strong>AI 对话</strong>
-        <span>DeepSeek 智能助手，随时为你解答</span>
+        <span>DeepSeek 智能模型，随时启迪思考</span>
       </div>
       <div class="feature-card">
-        <div class="feature-icon">💎</div>
+        <div class="feature-icon-badge amber">
+          <svg viewBox="0 0 24 24"><path d="M6 3h12l4 6-10 12L2 9l4-6Z"/><path d="M2 9h20M10 3l2 6 2-6M7 9l5 12 5-12"/></svg>
+        </div>
         <strong>积分兑换</strong>
-        <span>积分兑换抽奖次数，好运加倍</span>
+        <span>灵活兑换，算力与次数自由流通</span>
       </div>
     </div>
   </main>
@@ -81,6 +89,9 @@
   <symbol id="icon-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
   <symbol id="icon-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10h.01"/></symbol>
   <symbol id="icon-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="icon-layers" viewBox="0 0 24 24"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></symbol>
+  <symbol id="icon-send" viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></symbol>
+  <symbol id="icon-sparkles" viewBox="0 0 24 24"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3L12 3Z"/></symbol>
 </svg>
 <div id="appView" class="app-shell console-shell" style="display:none">
   <a class="skip-link" href="#workspaceScroll">跳到页面内容</a>
@@ -99,7 +110,7 @@
       </div>
       <div class="nav-group">
         <p class="nav-group-label">个人账户</p>
-        <a class="console-nav-link" href="./platform.html">模型、API 与社区</a>
+        <a class="console-nav-link" href="./platform.html"><svg class="ui-icon" aria-hidden="true"><use href="#icon-layers"/></svg>模型、API 与社区</a>
         <a id="walletNavBtn" class="console-nav-link" href="#wallet" data-nav-page="wallet"><svg class="ui-icon" aria-hidden="true"><use href="#icon-wallet"/></svg>钱包与流水</a>
         <a id="usageNavBtn" class="console-nav-link" href="#usage" data-nav-page="usage"><svg class="ui-icon" aria-hidden="true"><use href="#icon-bill"/></svg>使用账单</a>
         <a id="userCenterBtn" class="console-nav-link" href="#settings" data-nav-page="settings"><svg class="ui-icon" aria-hidden="true"><use href="#icon-user"/></svg>账户设置</a>
@@ -120,7 +131,8 @@
     <header class="console-toolbar">
       <div class="toolbar-leading">
         <button id="navToggleBtn" class="icon-btn nav-toggle" type="button" aria-label="打开导航" aria-controls="consoleSidebar" aria-expanded="false"><svg class="ui-icon" aria-hidden="true"><use href="#icon-menu"/></svg></button>
-        <div class="toolbar-breadcrumb"><span>工作台</span><svg class="ui-icon" style="width:12px;height:12px" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg><strong id="workspaceTitle">账户概览</strong></div>
+        <div class="toolbar-breadcrumb"><span>工作台</span><svg class="ui-icon breadcrumb-sep" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg><strong id="workspaceTitle">账户概览</strong></div>
+        <button id="cmdPaletteBtn" class="palette-trigger-btn" type="button" aria-label="快捷指令面板 (⌘K)"><svg class="ui-icon" aria-hidden="true"><use href="#icon-grid"/></svg><span class="palette-trigger-text">快速搜索或命令...</span><kbd class="palette-trigger-kbd">⌘K</kbd></button>
       </div>
       <div class="toolbar-actions">
         <span id="creditDisplay" class="credit-badge">积分: —</span>
@@ -130,44 +142,116 @@
     </header>
     <div id="workspaceScroll" class="workspace-scroll" tabindex="-1">
       <section id="overviewPage" class="workspace-view" data-workspace-view="overview" aria-labelledby="overviewHeading">
-        <div class="page-heading"><div><h1 id="overviewHeading" tabindex="-1">账户概览</h1><p>余额、奖励和 AI 使用情况，都在这里找到入口。</p></div><button id="refreshOverviewBtn" class="console-button" type="button"><svg class="ui-icon" aria-hidden="true"><use href="#icon-refresh"/></svg>刷新</button></div>
-        <div class="surface-card overview-welcome">
-          <div class="welcome-account">
-            <h2>你好，<span id="overviewUserName">用户</span></h2><p>从每日签到开始，准备下一次 AI 对话。</p>
-            <div class="account-metrics">
-              <div class="account-metric"><span>活动剩余次数</span><strong id="ucSurplus">—</strong><small>当前轮盘活动</small></div>
-              <div class="account-metric"><span>今日剩余次数</span><strong data-day-surplus>—</strong><small>本日可参与次数</small></div>
-              <div class="account-metric"><span>今日签到</span><strong data-sign-status>—</strong><small>查看领取状态</small></div>
+        <div class="page-heading"><div><h1 id="overviewHeading" tabindex="-1">账户概览</h1><p>实时掌握积分动态、活动权益与 AI 交互记录。</p></div><button id="refreshOverviewBtn" class="console-button" type="button"><svg class="ui-icon" aria-hidden="true"><use href="#icon-refresh"/></svg>刷新</button></div>
+        <div class="overview-hero-grid">
+          <div class="ceramic-card-wrap">
+            <div class="surface-card overview-welcome ceramic-card">
+              <div class="card-top">
+                <div class="card-chip-group">
+                  <div class="silver-chip"></div>
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2"><path d="M5 12.55a11 11 0 0 1 14.08 0M8.53 16.11a6 6 0 0 1 6.95 0M12 20h.01"/></svg>
+                </div>
+                <span class="card-tier-label">Ceramic White</span>
+              </div>
+              <div class="welcome-account">
+                <div class="balance-caption">可用积分余额</div>
+                <div class="balance-amount"><span data-credit-balance>—</span><small class="balance-unit">PTS</small></div>
+                <p class="balance-status" data-balance-status>正在查询余额</p>
+                <div class="card-bottom">
+                  <div class="card-holder"><span id="overviewUserName">用户</span></div>
+                  <div class="account-metrics">
+                    <div class="account-metric"><span>活动余次</span><strong id="ucSurplus">—</strong><small>当前活动</small></div>
+                    <div class="account-metric"><span>今日余次</span><strong data-day-surplus>—</strong><small>本日次数</small></div>
+                    <div class="account-metric"><span>今日签到</span><strong data-sign-status>—</strong><small>领取状态</small></div>
+                  </div>
+                </div>
+              </div>
+              <div class="card-dock-actions">
+                <button id="overviewSignInBtn" class="apple-action-btn" type="button" data-open-lottery>
+                  <svg class="ui-icon" style="width:15px;height:15px" aria-hidden="true"><use href="#icon-sparkles"/></svg>
+                  每日签到
+                </button>
+                <a href="#wallet" data-nav-page="wallet" class="white-action-btn">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 3h12l4 6-10 12L2 9l4-6Z"/></svg>
+                  积分兑换次数
+                </a>
+              </div>
             </div>
           </div>
-          <div class="overview-wallet">
-            <span class="wallet-caption"><svg class="ui-icon" aria-hidden="true"><use href="#icon-wallet"/></svg>当前积分余额</span>
-            <div class="balance-amount"><span data-credit-balance>—</span><small>积分</small></div><p class="balance-status" data-balance-status>正在查询余额</p>
-            <a href="#wallet" data-nav-page="wallet" class="console-button">查看钱包与流水</a>
+
+          <div class="surface-card overview-activity stage-card">
+            <div class="stage-header">
+              <div class="stage-title-wrap">
+                <div class="activity-tag-row">
+                  <span class="activity-tag pulse-badge" data-activity-status><span class="pulse-dot"></span>活动状态查询中</span>
+                </div>
+                <h2 data-activity-title>当前轮盘活动</h2>
+                <p>参与轮盘消耗 1 次机会，奖品以当前活动配置和实际抽奖结果为准。</p>
+              </div>
+              <button class="console-button primary apple-pill-btn" type="button" data-open-lottery>
+                <svg class="ui-icon" aria-hidden="true"><use href="#icon-wheel"/></svg>
+                启动轮盘抽奖
+              </button>
+            </div>
+            <div class="stage-prize-preview">
+              <div class="prize-pool-box">
+                <div class="prize-pool-header">
+                  <span>本期奖品</span>
+                  <span>以实际抽奖结果为准</span>
+                </div>
+                <div id="overviewAwardList" class="prize-pill-list" role="status">
+                  <p class="status-note">正在查询本期奖品…</p>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
+
         <div class="overview-actions">
-          <article class="surface-card quick-card"><span class="quick-icon mint"><svg class="ui-icon" aria-hidden="true"><use href="#icon-gift"/></svg></span><h2>领取你的下一份积分</h2><p>每日签到、首次抽奖奖励与限时活动。申请之后，还可以继续核对到账结果。</p><a class="console-button" href="#activities" data-nav-page="activities">前往活动与奖励</a></article>
+          <article class="surface-card quick-card"><span class="quick-icon mint"><svg class="ui-icon" aria-hidden="true"><use href="#icon-gift"/></svg></span><h2>领取你的下一份礼赠</h2><p>每日签到、首抽礼遇与限时活动。权益即时申请，链路清晰透明。</p><a class="console-button" href="#activities" data-nav-page="activities">前往活动与奖励</a></article>
           <article class="surface-card quick-card"><span class="quick-icon"><svg class="ui-icon" aria-hidden="true"><use href="#icon-chat"/></svg></span><h2>开始一次 AI 对话</h2><p data-pricing-copy>正在查询当前报价…</p><a class="console-button primary" href="#chat" data-nav-page="chat">进入 AI 对话</a></article>
-          <article class="surface-card quick-card"><span class="quick-icon lilac"><svg class="ui-icon" aria-hidden="true"><use href="#icon-bill"/></svg></span><h2>每一笔消费都有记录</h2><p>分别查看调用结果、扣费与退款状态。结果待确认时，保留原账单继续查询。</p><a class="console-button" href="#usage" data-nav-page="usage">查看使用账单</a></article>
+          <article class="surface-card quick-card"><span class="quick-icon lilac"><svg class="ui-icon" aria-hidden="true"><use href="#icon-bill"/></svg></span><h2>每一笔积分流向皆可回溯</h2><p>清晰呈现调用明细、扣费与退款流向。账单数据严谨核算，支持随时查验。</p><a class="console-button" href="#usage" data-nav-page="usage">查看使用账单</a></article>
         </div>
-        <div class="surface-card overview-activity"><div><span class="activity-tag" data-activity-status>活动状态查询中</span><h2 data-activity-title>当前轮盘活动</h2><p>参与轮盘消耗 1 次机会，积分可兑换次数。</p></div><button class="console-button" type="button" data-open-lottery><svg class="ui-icon" aria-hidden="true"><use href="#icon-wheel"/></svg>打开轮盘抽奖</button></div>
-        <p class="status-note"><svg class="ui-icon" aria-hidden="true"><use href="#icon-info"/></svg>余额只显示账户已确认的积分；奖励申请和待确认消费请到对应页面查询。</p>
+
+        <div class="ai-dock-section">
+          <div class="ai-dock-head">
+            <div class="ai-title">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9H13a8.5 8.5 0 0 1 8 8v.5Z"/></svg>
+              <span>DeepSeek 智能助手 · 随时随地唤醒</span>
+            </div>
+            <span class="ai-pill-quote"><span data-ai-dock-pricing>正在查询当前报价…</span></span>
+          </div>
+
+          <form id="quickChatForm" class="floating-input-island">
+            <input id="quickChatInput" type="text" placeholder="问我任何关于抽奖策略、积分兑换算法或代码设计的问题…">
+            <button id="quickChatSendBtn" class="ai-send-btn" type="submit" aria-label="发送消息">
+              <svg class="ui-icon" aria-hidden="true"><use href="#icon-send"/></svg>
+            </button>
+          </form>
+
+          <div class="suggestion-chips">
+            <span style="font-size:12px;color:var(--text-dim)">快捷问答：</span>
+            <button type="button" class="chip-item" data-prompt="分析我目前的最佳兑换策略与今日收益">🎯 分析我目前的最佳兑换策略</button>
+            <button type="button" class="chip-item" data-prompt="测算下一次大奖抽中概率与推荐参与时机">✨ 测算下一次大奖抽中概率</button>
+            <button type="button" class="chip-item" data-prompt="每日积分最大化收益路径推荐">💡 每日积分最大化收益路径</button>
+          </div>
+        </div>
+        <p class="status-note"><svg class="ui-icon" aria-hidden="true"><use href="#icon-info"/></svg>仅展示已确认入账的有效积分；在途权益与待确认结算可在对应专区查询。</p>
       </section>
 
       <section id="chatPage" class="workspace-view chat-main" data-workspace-view="chat" aria-labelledby="chatHeading" hidden>
         <header class="chat-header"><div class="chat-header-left"><h1 id="chatHeading" tabindex="-1">AI 对话</h1><h2 id="activeConversationTitle">新的对话</h2></div><div class="chat-header-right"><button id="clearChatBtn" class="icon-btn" type="button" aria-label="清空当前对话" title="清空对话"><svg class="ui-icon" aria-hidden="true"><use href="#icon-close"/></svg></button></div></header>
         <div id="messageList" class="message-list" aria-live="polite" aria-relevant="additions"></div>
-        <form id="chatForm" class="composer"><div class="composer-inner"><label class="sr-only" for="messageInput">发送给 AI 的消息</label><textarea id="messageInput" rows="1" placeholder="给 AI 发送消息..."></textarea><button id="sendBtn" class="send-btn" type="submit" aria-label="发送消息" title="发送"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button></div><p class="composer-hint"><span data-pricing-copy>正在查询当前报价…</span>。每次结算以本次账单为准。<br>Enter 发送，Shift + Enter 换行。</p></form>
+        <form id="chatForm" class="composer"><div class="composer-inner"><label class="sr-only" for="messageInput">发送给 AI 的消息</label><textarea id="messageInput" rows="1" placeholder="给 AI 发送消息..."></textarea><button id="sendBtn" class="send-btn" type="submit" aria-label="发送消息" title="发送"><svg class="ui-icon" aria-hidden="true"><use href="#icon-send"/></svg></button></div><p class="composer-hint"><span data-pricing-copy>正在查询当前报价…</span>。每次结算以本次账单为准。<br>Enter 发送，Shift + Enter 换行。</p></form>
       </section>
 
       <section id="activitiesPage" class="workspace-view" data-workspace-view="activities" aria-labelledby="activitiesHeading" hidden>
-        <div class="page-heading"><div><h1 id="activitiesHeading" tabindex="-1">活动与奖励</h1><p>参与活动、申请奖励，并核对每一次领取的结果。</p></div><button class="console-button" type="button" data-open-lottery><svg class="ui-icon" aria-hidden="true"><use href="#icon-wheel"/></svg>轮盘抽奖</button></div>
+        <div class="page-heading"><div><h1 id="activitiesHeading" tabindex="-1">活动与奖励</h1><p>探索精彩活动与任务权益，到账状态实时同步。</p></div><button class="console-button" type="button" data-open-lottery><svg class="ui-icon" aria-hidden="true"><use href="#icon-wheel"/></svg>轮盘抽奖</button></div>
         <div class="activities-layout">
           <div class="panel-stack">
-            <article class="surface-card"><div class="card-heading"><div><h2>限时活动</h2><p>参与窗口、奖励范围和剩余名额以当前活动规则为准。</p></div></div><div id="activityPoolList"><p class="history-empty">正在查询活动与参与记录…</p></div></article>
-            <article class="surface-card"><div class="card-heading"><div><h2>奖励任务</h2><p>完成条件后申请领取，到账后显示已到账，可刷新查看最新结果。</p></div></div><div id="rewardTaskList" class="reward-tasks"></div></article>
-            <article class="surface-card history-panel-card"><div class="card-heading"><div><h2>最近抽奖</h2><p>最近 50 条中奖记录；发放已接管的积分奖仍需核对钱包流水。</p></div><button id="refreshDrawHistoryBtn" class="text-btn" type="button">刷新</button></div><div id="drawHistoryList" class="history-list"></div></article>
+            <article class="surface-card"><div class="card-heading"><div><h2>限时活动</h2><p>参与窗口、奖励梯度与剩余名额以当前规则为准。</p></div></div><div id="activityPoolList"><p class="history-empty">正在查询活动与参与记录…</p></div></article>
+            <article class="surface-card"><div class="card-heading"><div><h2>奖励任务</h2><p>达成指定目标即可领取权益，入账状态实时刷新。</p></div></div><div id="rewardTaskList" class="reward-tasks"></div></article>
+            <article class="surface-card history-panel-card"><div class="card-heading"><div><h2>最近抽奖</h2><p>呈现近 50 条中奖记录；积分奖励可对照钱包流水核验。</p></div><button id="refreshDrawHistoryBtn" class="text-btn" type="button">刷新</button></div><div id="drawHistoryList" class="history-list"></div></article>
           </div>
           <div class="panel-stack">
             <article class="surface-card"><div class="card-heading"><h2>每日签到</h2><svg class="ui-icon" style="color:var(--brand)" aria-hidden="true"><use href="#icon-gift"/></svg></div><div class="sign-summary"><span class="subtle-label">今日状态</span><strong id="ucSigned">—</strong></div><button id="ucSignInBtn" class="action-btn primary" type="button" disabled>正在查询签到…</button><p id="signRuleText" class="sign-rule">签到奖励由当日活动规则确定</p><p class="sign-message" data-sign-message></p></article>
@@ -177,26 +261,48 @@
       </section>
 
       <section id="walletPage" class="workspace-view" data-workspace-view="wallet" aria-labelledby="walletHeading" hidden>
-        <div class="page-heading"><div><h1 id="walletHeading" tabindex="-1">钱包与流水</h1><p>查看当前可用积分，以及账户记录的每一次变动。</p></div><button id="refreshWalletBtn" class="console-button" type="button"><svg class="ui-icon" aria-hidden="true"><use href="#icon-refresh"/></svg>刷新</button></div>
+        <div class="page-heading"><div><h1 id="walletHeading" tabindex="-1">钱包与流水</h1><p>实时查看可用积分余额与每一笔出入账收支明细。</p></div><button id="refreshWalletBtn" class="console-button" type="button"><svg class="ui-icon" aria-hidden="true"><use href="#icon-refresh"/></svg>刷新</button></div>
         <div class="wallet-summary">
           <article class="surface-card wallet-balance-card"><span class="wallet-caption"><svg class="ui-icon" aria-hidden="true"><use href="#icon-wallet"/></svg>可用积分</span><div class="balance-amount"><span id="ucCredit">—</span><small>积分</small></div><p class="balance-status" data-balance-status>正在查询余额</p><a class="console-button" href="#activities" data-nav-page="activities">通过活动获取积分</a></article>
           <article class="surface-card wallet-exchange"><div class="card-heading"><h2>积分兑换抽奖次数</h2><svg class="ui-icon" style="color:var(--brand)" aria-hidden="true"><use href="#icon-wheel"/></svg></div><p id="walletExchangeInfo">正在查询当前活动的兑换价格…</p><button id="ucExchangeBtn" class="action-btn" type="button" disabled>正在查询兑换信息…</button><p id="ucExchangeHint" class="drawer-hint" hidden></p><p class="sign-rule">兑换后次数归当前轮盘活动，参与需在活动开放期间完成。</p></article>
         </div>
-        <article class="surface-card data-surface"><div class="card-heading"><div><h2>积分流水</h2><p>账户账本返回的最近 50 条记录。</p></div></div><div id="creditLedgerList"></div><p class="table-footer">收入与支出按账本方向展示；此列表不代表全部历史消费。</p></article>
+        <article class="surface-card data-surface"><div class="card-heading"><div><h2>积分流水</h2><p>呈现账户近 50 条出入账变动详情。</p></div></div><div id="creditLedgerList"></div><p class="table-footer">收支变动按账本方向如实展示；此列表仅呈现近 50 条历史记录。</p></article>
       </section>
 
       <section id="usagePage" class="workspace-view" data-workspace-view="usage" aria-labelledby="usageHeading" hidden>
-        <div class="page-heading"><div><h1 id="usageHeading" tabindex="-1">使用账单</h1><p>调用状态与结算状态分开记录。待确认的金额不会显示为零。</p></div></div>
-        <article class="surface-card data-surface"><div class="card-heading"><div><h2>AI 调用记录</h2><p>按调用时间倒序排列；使用当次确认的价格，不随新报价变化。</p></div></div><div id="usageBillList" class="usage-bills"></div></article>
-        <p class="status-note"><svg class="ui-icon" aria-hidden="true"><use href="#icon-info"/></svg>调用结果待确认时请继续查询原账单；新发送消息会创建一次新的调用。</p>
+        <div class="page-heading"><div><h1 id="usageHeading" tabindex="-1">使用账单</h1><p>服务调用与积分结算独立核算，计费严谨且全程透明。</p></div></div>
+        <article class="surface-card data-surface"><div class="card-heading"><div><h2>AI 调用记录</h2><p>按时间倒序排列；单次调用费用遵循发起时的锁定报价。</p></div></div><div id="usageBillList" class="usage-bills"></div></article>
+        <p class="status-note"><svg class="ui-icon" aria-hidden="true"><use href="#icon-info"/></svg>待确认调用请刷新原账单复核；重新发送消息将发起全新调用。</p>
       </section>
 
       <section id="settingsPage" class="workspace-view" data-workspace-view="settings" aria-labelledby="settingsHeading" hidden>
-        <div class="page-heading"><div><h1 id="settingsHeading" tabindex="-1">账户设置</h1><p>查看当前登录账户与会话信息。</p></div><button id="refreshIdentityBtn" class="console-button" type="button">刷新账户</button></div>
+        <div class="page-heading"><div><h1 id="settingsHeading" tabindex="-1">账户设置</h1><p>管理个人账户凭据、角色权限与界面偏好。</p></div><button id="refreshIdentityBtn" class="console-button" type="button"><svg class="ui-icon" aria-hidden="true"><use href="#icon-refresh"/></svg>刷新账户</button></div>
         <article class="surface-card settings-card"><div class="user-profile"><div class="user-avatar" id="userAvatar">?</div><div class="user-info"><strong id="userName">用户</strong><span id="userIdDisplay"></span></div></div>
           <p id="identityMessage" class="identity-status" role="status">正在查询账户资料…</p>
           <dl class="settings-facts"><dt>登录名</dt><dd id="accountLoginName">查询中</dd><dt>用户 ID</dt><dd><span id="accountUserId">查询中</span><small class="identity-field-note">不可变，用于关联钱包与业务记录</small></dd><dt>账户状态</dt><dd id="accountStatus">查询中</dd><dt>当前角色</dt><dd id="accountRoles">查询中</dd><dt>当前会话</dt><dd id="accountSession">已验证登录</dd><dt>当前 AI 回复</dt><dd data-model-label>正在查询…</dd><dt>当前计费</dt><dd data-pricing-copy>正在查询当前报价…</dd><dt>积分用途</dt><dd>AI 对话与活动次数兑换</dd></dl>
           <p class="status-note"><svg class="ui-icon" aria-hidden="true"><use href="#icon-info"/></svg>退出登录后将撤销当前会话。账户停用或权限变化后需要重新登录。</p><div class="user-footer"><button id="logoutBtn" class="logout-btn" type="button">退出登录</button></div>
+        </article>
+        <article class="surface-card settings-card theme-settings-card">
+          <div class="card-heading">
+            <div>
+              <h2>外观与显示偏好</h2>
+              <p>可在黑曜石深色或陶瓷浅色之间自由切换，亦可跟随系统外观自动自适应。</p>
+            </div>
+          </div>
+          <div class="theme-segmented-group" role="group" aria-label="主题外观选择">
+            <button type="button" class="theme-seg-btn" data-theme-btn="system">
+              <svg class="ui-icon" aria-hidden="true"><use href="#icon-grid"/></svg>
+              <span>跟随系统</span>
+            </button>
+            <button type="button" class="theme-seg-btn" data-theme-btn="light">
+              <svg class="ui-icon" aria-hidden="true"><use href="#icon-sparkles"/></svg>
+              <span>陶瓷浅色</span>
+            </button>
+            <button type="button" class="theme-seg-btn" data-theme-btn="dark">
+              <svg class="ui-icon" aria-hidden="true"><use href="#icon-sparkles"/></svg>
+              <span>黑曜石深色</span>
+            </button>
+          </div>
         </article>
         <article id="accountAdminPanel" class="surface-card settings-card account-admin-panel" hidden>
           <div class="card-heading"><div><h2>账户权限管理</h2><p>按不可变用户 ID 查询单个账户。更改状态或角色将撤销该账户已有会话。</p></div></div>
@@ -219,7 +325,7 @@
     <div class="drawer-header">
       <h3>轮盘抽奖</h3>
       <button id="closeDrawerBtn" class="icon-btn" type="button" aria-label="关闭抽奖面板" title="关闭">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><line x1="18" y1="6" x2="6" y2="18" stroke="currentColor" stroke-width="2"/><line x1="6" y1="6" x2="18" y2="18" stroke="currentColor" stroke-width="2"/></svg>
+        <svg class="ui-icon" aria-hidden="true"><use href="#icon-close"/></svg>
       </button>
     </div>
     <div class="drawer-body">
@@ -233,7 +339,8 @@
           <button id="refreshCampaignBtn" class="text-btn" type="button">刷新</button>
         </div>
         <div class="wheel-wrap">
-          <div class="wheel-pointer"></div>
+          <div class="outer-bezel"></div>
+          <div class="wheel-pointer"><span class="wheel-pointer-gem"></span></div>
           <div id="wheel" class="wheel"></div>
           <button id="drawBtn" class="draw-button" type="button">GO</button>
         </div>
@@ -268,6 +375,23 @@
   <dialog id="identitySessionDialog" class="bill-dialog" aria-labelledby="identitySessionHeading">
     <div class="bill-dialog-header"><h2 id="identitySessionHeading">请重新登录</h2></div><div class="bill-dialog-body"><p id="identitySessionMessage" class="identity-status">当前会话已失效，请重新登录。</p><a id="identityReloginLink" class="console-button primary" href="./login.html">前往登录</a></div>
   </dialog>
+
+  <!-- 全局命令面板 (Command Palette - Cmd+K / Ctrl+K) -->
+  <dialog id="commandPalette" class="command-palette-dialog" aria-label="快捷指令面板">
+    <div class="palette-modal">
+      <div class="palette-search-box">
+        <svg class="ui-icon palette-search-icon" aria-hidden="true"><use href="#icon-grid"/></svg>
+        <input id="paletteInput" class="palette-input" type="text" placeholder="输入命令或页面名称... (支持 ↑↓ 切换，↵ 执行)" autocomplete="off" spellcheck="false" />
+        <kbd class="palette-close-badge" id="paletteCloseKbd">Esc</kbd>
+      </div>
+      <div id="paletteResults" class="palette-results" role="listbox" aria-label="搜索结果"></div>
+      <div class="palette-footer">
+        <span class="palette-tip"><kbd>↑</kbd><kbd>↓</kbd> 切换</span>
+        <span class="palette-tip"><kbd>↵</kbd> 执行</span>
+        <span class="palette-tip"><kbd>Esc</kbd> 关闭</span>
+      </div>
+    </div>
+  </dialog>
 </div>
 
 <!-- 抽屉遮罩层 -->
@@ -280,6 +404,7 @@
   <button data-action="delete" class="danger">删除</button>
 </div>
 
+<div id="networkStatusPill" class="network-status-pill hidden" role="status" aria-live="assertive"></div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <script src="./config.js?v=__APP_VERSION__"></script>
 <script src="./api-client.js?v=__APP_VERSION__"></script>
@@ -293,6 +418,9 @@
   <script type="module" src="./src/console-shared.ts"></script>
   <script type="module" src="./src/console-ops.ts"></script>
   <script type="module" src="./src/console-histories.ts"></script>
+  <script type="module" src="./src/theme-controller.ts"></script>
+  <script type="module" src="./src/network-resilience.ts"></script>
   <script type="module" src="./src/console-game.ts"></script>
+  <script type="module" src="./src/command-palette.ts"></script>
 </body>
 </html>

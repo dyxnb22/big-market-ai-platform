@@ -51,6 +51,6 @@ export default [
     },
   },
   {
-    ignores: ['node_modules/**', 'dist/**', 'target/**', 'output/**', 'tmp/**'],
+    ignores: ['node_modules/**', 'dist/**', 'target/**', 'output/**', 'tmp/**', 'big-market-web/public/vendor/**', '**/vendor/**'],
   },
 ];

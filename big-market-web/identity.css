@@ -1,22 +1,279 @@
-/* 身份页沿用工作台的冷白与蓝色，以账户信息和表单为中心。 */
-body[data-page="identity"] { color-scheme: light; --bg: #f5f7fb; --surface: #fff; --ink: #192b46; --muted: #64748b; --line: #e4eaf3; --brand: #416bc5; --brand-hover: #3157aa; font-family: "PingFang SC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; overflow-y: auto; }
+/* ===================================================================
+   Apple Design Language - Identity & Authentication (Login / Register)
+   Minimalist, translucent, typography-first & restrained aesthetic.
+   =================================================================== */
+
+body[data-page="identity"] {
+  color-scheme: light dark;
+  --apple-bg: #f5f5f7;
+  --apple-surface: rgba(255, 255, 255, 0.85);
+  --apple-ink: #1d1d1f;
+  --apple-muted: #86868b;
+  --apple-line: rgba(0, 0, 0, 0.08);
+  --apple-fill: rgba(0, 0, 0, 0.04);
+  --apple-fill-hover: rgba(0, 0, 0, 0.07);
+  --apple-brand: #0071e3;
+  --apple-brand-hover: #0077ed;
+  --apple-brand-glow: rgba(0, 113, 227, 0.16);
+  --apple-radius-card: 20px;
+  --apple-radius-input: 11px;
+  --apple-radius-pill: 980px;
+  --apple-shadow-card: 0 12px 36px -4px rgba(0, 0, 0, 0.06), 0 2px 6px rgba(0, 0, 0, 0.02);
+  --spring-press: cubic-bezier(0.2, 0, 0, 1);
+  --spring-smooth: cubic-bezier(0.16, 1, 0.3, 1);
+
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Helvetica Neue", sans-serif;
+  color: var(--apple-ink);
+  background: var(--apple-bg);
+  min-height: 100vh;
+  overflow-y: auto;
+  -webkit-font-smoothing: antialiased;
+}
+
+@media (prefers-color-scheme: dark) {
+  body[data-page="identity"] {
+    --apple-bg: #000000;
+    --apple-surface: rgba(28, 28, 30, 0.82);
+    --apple-ink: #f5f5f7;
+    --apple-muted: #a1a1a6;
+    --apple-line: rgba(255, 255, 255, 0.12);
+    --apple-fill: rgba(255, 255, 255, 0.08);
+    --apple-fill-hover: rgba(255, 255, 255, 0.12);
+    --apple-brand: #2997ff;
+    --apple-brand-hover: #40a9ff;
+    --apple-brand-glow: rgba(41, 151, 255, 0.25);
+    --apple-shadow-card: 0 16px 48px rgba(0, 0, 0, 0.6);
+  }
+}
+
 body[data-page="identity"] [hidden] { display: none !important; }
-body[data-page="identity"] .login-page { min-height: 100dvh; padding: 28px 16px; background: var(--bg); }
-body[data-page="identity"] .login-container { width: min(420px, 100%); padding: 32px; border: 1px solid var(--line); border-radius: 16px; box-shadow: none; }
-body[data-page="identity"] .login-container h1 { font-size: 24px; text-align: left; color: var(--ink); margin: 24px 0 8px; letter-spacing: -.4px; }
-body[data-page="identity"] .logo-row { justify-content: flex-start; margin-bottom: 0; }
-body[data-page="identity"] .logo-row svg { color: var(--brand); }
-body[data-page="identity"] .identity-brand { color: var(--ink); font-size: 18px; font-weight: 650; }
-body[data-page="identity"] .identity-intro { font-size: 13px; line-height: 1.8; color: var(--muted); margin-bottom: 24px; }
-body[data-page="identity"] .field { margin-top: 18px; }
-body[data-page="identity"] .field label { font-size: 13px; }
-body[data-page="identity"] .field input { color: var(--ink); background: var(--surface); min-height: 42px; font-size: 15px; }
-body[data-page="identity"] .submit-btn { min-height: 42px; border-radius: 8px; font-size: 14px; }
-body[data-page="identity"] .identity-notice { border: 1px solid #dfe8fb; border-radius: 8px; background: #edf3ff; padding: 12px 14px; font-size: 12px; color: #416088; line-height: 1.75; }
-body[data-page="identity"] .identity-error { color: #b83c4b; background: #fff0f1; padding: 12px; font-size: 12px; border-radius: 8px; margin-top: 18px; }
-body[data-page="identity"] .identity-field-hint { font-size: 11px; line-height: 1.8; color: var(--muted); margin-top: 6px; }
-body[data-page="identity"] .identity-register { text-align: center; font-size: 12px; color: var(--muted); margin-top: 20px; }
-body[data-page="identity"] .identity-register a { color: var(--brand); }
-body[data-page="identity"] :is(a, button, input):focus-visible { outline: 3px solid #93b5f3; outline-offset: 3px; }
-@media (max-width: 420px) { body[data-page="identity"] .login-container { padding: 24px; } }
-@media (prefers-reduced-motion: reduce) { body[data-page="identity"] * { transition: none !important; animation: none !important; } }
+
+/* Background Canvas */
+body[data-page="identity"] .login-page {
+  min-height: 100dvh;
+  padding: 36px 16px;
+  background: var(--apple-bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+/* Apple Translucent Acrylic Floating Container */
+body[data-page="identity"] .login-container {
+  width: min(410px, 100%);
+  padding: 38px 34px;
+  background: var(--apple-surface);
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+  border: 1px solid var(--apple-line);
+  border-radius: var(--apple-radius-card);
+  box-shadow: var(--apple-shadow-card);
+  box-sizing: border-box;
+  transition: transform 0.25s var(--spring-smooth), box-shadow 0.25s var(--spring-smooth);
+}
+
+/* Brand & Typography */
+body[data-page="identity"] .logo-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 0;
+  color: var(--apple-brand);
+}
+
+body[data-page="identity"] .logo-row span,
+body[data-page="identity"] .identity-brand {
+  color: var(--apple-ink);
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  text-decoration: none;
+}
+
+body[data-page="identity"] .login-container h1 {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: var(--apple-ink);
+  margin: 20px 0 6px;
+  text-align: left;
+}
+
+body[data-page="identity"] .identity-intro {
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--apple-muted);
+  margin-bottom: 24px;
+  font-weight: 400;
+}
+
+/* Inputs & Form Fields */
+body[data-page="identity"] .field {
+  margin-top: 16px;
+}
+
+body[data-page="identity"] .field label {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--apple-muted);
+  margin-bottom: 6px;
+}
+
+body[data-page="identity"] .field input {
+  width: 100%;
+  box-sizing: border-box;
+  color: var(--apple-ink);
+  background: var(--apple-fill);
+  border: 1px solid var(--apple-line);
+  border-radius: var(--apple-radius-input);
+  min-height: 44px;
+  padding: 10px 14px;
+  font-size: 14.5px;
+  outline: none;
+  transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+body[data-page="identity"] .field input:focus {
+  background: var(--apple-surface);
+  border-color: var(--apple-brand);
+  box-shadow: 0 0 0 3.5px var(--apple-brand-glow);
+}
+
+/* Primary Apple Pill Button */
+body[data-page="identity"] .submit-btn {
+  width: 100%;
+  min-height: 44px;
+  border-radius: var(--apple-radius-pill);
+  background: var(--apple-brand);
+  color: #ffffff;
+  border: none;
+  font-size: 14px;
+  font-weight: 600;
+  margin-top: 24px;
+  cursor: pointer;
+  box-shadow: 0 2px 8px var(--apple-brand-glow);
+  transition: all 0.15s var(--spring-smooth);
+}
+
+body[data-page="identity"] .submit-btn:hover:not(:disabled) {
+  background: var(--apple-brand-hover);
+  box-shadow: 0 4px 14px var(--apple-brand-glow);
+}
+
+body[data-page="identity"] .submit-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+body[data-page="identity"] .submit-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* Notice & Alerts */
+body[data-page="identity"] .identity-notice {
+  border: 1px solid var(--apple-line);
+  border-radius: var(--apple-radius-input);
+  background: var(--apple-fill);
+  padding: 10px 14px;
+  font-size: 12.5px;
+  color: var(--apple-brand);
+  line-height: 1.6;
+  margin: 12px 0;
+}
+
+body[data-page="identity"] .identity-error {
+  color: #ff3b30;
+  background: rgba(255, 59, 48, 0.08);
+  border: 1px solid rgba(255, 59, 48, 0.2);
+  padding: 10px 14px;
+  font-size: 12.5px;
+  border-radius: var(--apple-radius-input);
+  margin-top: 16px;
+  line-height: 1.5;
+}
+
+body[data-page="identity"] .identity-field-hint {
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--apple-muted);
+  margin-top: 6px;
+}
+
+/* Footer Links & Demo Pill */
+body[data-page="identity"] .hint {
+  margin-top: 20px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--apple-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+body[data-page="identity"] .demo-fill-pill {
+  font-size: 11px;
+  padding: 3px 10px;
+  border: 1px solid var(--apple-line);
+  border-radius: var(--apple-radius-pill);
+  background: var(--apple-fill);
+  color: var(--apple-ink);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+body[data-page="identity"] .demo-fill-pill:hover {
+  background: var(--apple-fill-hover);
+  border-color: var(--apple-brand);
+  color: var(--apple-brand);
+}
+
+body[data-page="identity"] .identity-register {
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--apple-muted);
+  margin-top: 18px;
+}
+
+body[data-page="identity"] .identity-register a,
+body[data-page="identity"] .back-link {
+  color: var(--apple-brand);
+  text-decoration: none;
+  font-weight: 500;
+  transition: opacity 0.15s ease;
+}
+
+body[data-page="identity"] .back-link {
+  display: block;
+  text-align: center;
+  margin-top: 16px;
+  font-size: 13px;
+}
+
+body[data-page="identity"] .identity-register a:hover,
+body[data-page="identity"] .back-link:hover {
+  opacity: 0.8;
+}
+
+body[data-page="identity"] :is(a, button, input):focus-visible {
+  outline: 3px solid var(--apple-brand);
+  outline-offset: 2px;
+}
+
+@media (max-width: 420px) {
+  body[data-page="identity"] .login-container {
+    padding: 28px 20px;
+    border-radius: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body[data-page="identity"] * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

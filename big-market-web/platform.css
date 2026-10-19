@@ -1,19 +1,607 @@
-.platform-page { --paper:#fff;--ink:#172b45;--soft:#f5f7fb;--line:#dce3ed;--action:#2563eb;margin:0;color:var(--ink);background:var(--soft);font:15px/1.7 "PingFang SC","Microsoft YaHei",sans-serif; }
-.platform-header { padding:18px 4vw;display:flex;gap:24px;justify-content:space-between;align-items:center;background:var(--paper);border-bottom:1px solid var(--line); }
-.platform-page a { color:var(--action);text-decoration:none; }.platform-header>a:first-child { font-size:20px;font-weight:700;color:var(--ink); }
-.platform-layout { max-width:1280px;margin:auto;display:grid;grid-template-columns:190px minmax(0,1fr); }
-.platform-layout>nav { padding:32px 16px;position:sticky;top:0;align-self:start;display:flex;flex-direction:column;gap:14px; }
-.platform-layout>nav a { color:var(--ink);padding:8px 12px;border-left:3px solid transparent; }.platform-layout>nav a[aria-current] { border-color:var(--action);color:var(--action);background:var(--paper); }
-.platform-page main { min-width:0;padding:32px 4vw 80px; }.platform-page section { background:var(--paper);padding:28px 32px;border:1px solid var(--line);border-radius:12px; }.platform-page section[hidden] { display:none; }
-.platform-page h1 { font-size:30px;line-height:1.3;margin:0 0 20px; }.platform-page h2 { font-size:26px;margin:0 0 18px; }.platform-page h3 { font-size:19px;margin:32px 0 12px; }.platform-page p { max-width:72ch; }
-.platform-page form { display:grid;gap:12px;margin:24px 0; }.platform-page label { display:block; }
-.platform-page fieldset[data-community-controls] { border:0;padding:0;margin:0;min-inline-size:0; }
-.platform-page input:not([type=checkbox]),.platform-page select,.platform-page textarea { width:100%;box-sizing:border-box;margin-top:6px;padding:10px 12px;border:1px solid #a8b8cc;border-radius:6px;color:var(--ink);background:var(--paper);font:inherit; }
-.platform-page textarea { resize:vertical;min-height:90px; }.platform-page button { cursor:pointer;border:1px solid #a8b8cc;border-radius:6px;background:var(--paper);color:var(--ink);padding:10px 16px;font:inherit; }
-.platform-page button[type=submit] { background:var(--action);color:white;border-color:var(--action);justify-self:start; }.platform-page button:disabled { opacity:.55;cursor:wait; }.platform-page :focus-visible { outline:3px solid #7299ef;outline-offset:3px; }
-.platform-inline,.platform-scenarios { display:flex;flex-wrap:wrap;gap:12px;align-items:center; }.platform-inline input[type=number] { width:110px; }.platform-fields { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px; }
-.platform-page pre { white-space:pre-wrap;overflow-wrap:anywhere;padding:18px;background:var(--soft);border-radius:6px;line-height:1.7;font-size:14px; }.platform-result { border-left:3px solid var(--action);padding-left:18px;margin:28px 0; }.platform-result pre { background:transparent;font:inherit;padding:0; }
-.platform-page table { border-collapse:collapse;width:100%;text-align:left;font-size:14px; }.platform-page td,.platform-page th { padding:12px 8px;border-bottom:1px solid var(--line);overflow-wrap:anywhere; }.platform-page output { display:block;overflow-wrap:anywhere;padding:12px; }
-.game-board { display:grid;grid-template-columns:repeat(6,1fr);max-width:480px;gap:6px;margin:24px 0; }.game-board button { aspect-ratio:1;padding:0;min-width:0;font-size:20px; }.game-board button[aria-pressed=true] { background:#dce8ff;border-color:var(--action); }
-.platform-skip { position:absolute;top:-60px;left:12px;padding:10px;background:white; }.platform-skip:focus { top:8px; }
-@media(max-width:760px) { .platform-layout { display:block; }.platform-layout>nav { position:static;flex-direction:row;overflow-x:auto;padding:12px;gap:4px; }.platform-layout>nav a { white-space:nowrap; }.platform-page main { padding:16px 12px 50px; }.platform-page section { padding:22px 16px; }.platform-fields { grid-template-columns:1fr; }.platform-header { flex-wrap:wrap;gap:10px; }.platform-page table { display:block;overflow-x:auto; } }
+/* ===================================================================
+   Apple Design Language - Platform & Community Stylesheet
+   Minimalist, translucent, typography-first & restrained aesthetic.
+   =================================================================== */
+
+:root {
+  color-scheme: light;
+  --apple-bg: #f5f5f7;
+  --apple-paper: #ffffff;
+  --apple-paper-translucent: rgba(255, 255, 255, 0.85);
+  --apple-ink: #1d1d1f;
+  --apple-secondary: #6e6e73;
+  --apple-tertiary: #86868b;
+  --apple-line: rgba(0, 0, 0, 0.08);
+  --apple-line-subtle: rgba(0, 0, 0, 0.04);
+  --apple-fill: rgba(0, 0, 0, 0.04);
+  --apple-fill-hover: rgba(0, 0, 0, 0.07);
+  --apple-fill-active: rgba(0, 0, 0, 0.1);
+  --apple-blue: #0071e3;
+  --apple-blue-hover: #0077ed;
+  --apple-blue-subtle: rgba(0, 113, 227, 0.08);
+  --apple-blue-glow: rgba(0, 113, 227, 0.16);
+  --apple-green: #34c759;
+  --apple-red: #ff3b30;
+  --apple-radius-sm: 8px;
+  --apple-radius-md: 12px;
+  --apple-radius-lg: 18px;
+  --apple-radius-pill: 980px;
+  --apple-shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.04);
+  --apple-shadow-card: 0 4px 20px -2px rgba(0, 0, 0, 0.03), 0 1px 3px rgba(0, 0, 0, 0.02);
+  --apple-shadow-float: 0 12px 32px -4px rgba(0, 0, 0, 0.08), 0 4px 12px rgba(0, 0, 0, 0.04);
+  --apple-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "PingFang SC", "Helvetica Neue", sans-serif;
+  --apple-font-mono: ui-monospace, "SF Mono", Menlo, Monaco, Consolas, monospace;
+  --spring-press: cubic-bezier(0.2, 0, 0, 1);
+  --spring-smooth: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --apple-bg: #000000;
+    --apple-paper: #1c1c1e;
+    --apple-paper-translucent: rgba(28, 28, 30, 0.85);
+    --apple-ink: #f5f5f7;
+    --apple-secondary: #a1a1a6;
+    --apple-tertiary: #636366;
+    --apple-line: rgba(255, 255, 255, 0.1);
+    --apple-line-subtle: rgba(255, 255, 255, 0.05);
+    --apple-fill: rgba(255, 255, 255, 0.08);
+    --apple-fill-hover: rgba(255, 255, 255, 0.12);
+    --apple-fill-active: rgba(255, 255, 255, 0.16);
+    --apple-blue: #2997ff;
+    --apple-blue-hover: #40a9ff;
+    --apple-blue-subtle: rgba(41, 151, 255, 0.15);
+    --apple-blue-glow: rgba(41, 151, 255, 0.25);
+    --apple-shadow-card: 0 4px 24px rgba(0, 0, 0, 0.45);
+    --apple-shadow-float: 0 12px 36px rgba(0, 0, 0, 0.6);
+  }
+}
+
+/* Page Canvas */
+.platform-page {
+  margin: 0;
+  color: var(--apple-ink);
+  background: var(--apple-bg);
+  font: 14.5px/1.65 var(--apple-font);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  min-height: 100vh;
+}
+
+.platform-page [hidden] { display: none !important; }
+
+.platform-page a {
+  color: var(--apple-blue);
+  text-decoration: none;
+  transition: opacity 0.15s ease;
+}
+.platform-page a:hover { opacity: 0.85; }
+
+/* Translucent Frosted Glass Header */
+.platform-header {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  padding: 14px 4vw;
+  display: flex;
+  gap: 20px;
+  justify-content: space-between;
+  align-items: center;
+  background: var(--apple-paper-translucent);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-bottom: 1px solid var(--apple-line);
+  box-sizing: border-box;
+}
+
+.platform-header > a:first-child {
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  color: var(--apple-ink);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#platformIdentity, #operatorIdentity {
+  font-size: 12.5px;
+  color: var(--apple-secondary);
+  background: var(--apple-fill);
+  padding: 4px 12px;
+  border-radius: var(--apple-radius-pill);
+  font-weight: 500;
+}
+
+/* Apple-style 2-Column Split Layout */
+.platform-layout {
+  max-width: 1240px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr);
+  gap: 32px;
+  box-sizing: border-box;
+}
+
+/* Sticky Navigation Column */
+.platform-layout > nav {
+  padding: 36px 0;
+  position: sticky;
+  top: 60px;
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.platform-layout > nav a {
+  color: var(--apple-secondary);
+  padding: 8px 14px;
+  border-radius: var(--apple-radius-md);
+  font-size: 13.5px;
+  font-weight: 500;
+  transition: all 0.2s var(--spring-smooth);
+}
+
+.platform-layout > nav a:hover {
+  color: var(--apple-ink);
+  background: var(--apple-fill);
+}
+
+.platform-layout > nav a[aria-current],
+.platform-layout > nav a.active {
+  color: var(--apple-blue);
+  background: var(--apple-blue-subtle);
+  font-weight: 600;
+}
+
+/* Main Workspace */
+.platform-page main {
+  min-width: 0;
+  padding: 36px 4vw 96px 0;
+  box-sizing: border-box;
+}
+
+/* Apple Surface Cards */
+.platform-page section {
+  background: var(--apple-paper);
+  padding: 32px 36px;
+  border: 1px solid var(--apple-line);
+  border-radius: var(--apple-radius-lg);
+  box-shadow: var(--apple-shadow-card);
+  margin-bottom: 32px;
+  box-sizing: border-box;
+  transition: box-shadow 0.25s ease;
+}
+
+.platform-page section:hover {
+  box-shadow: var(--apple-shadow-float);
+}
+
+/* Minimalist Typography */
+.platform-page h1 {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.25;
+  margin: 0 0 10px;
+  color: var(--apple-ink);
+}
+
+.platform-page h2 {
+  font-size: 21px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  margin: 0 0 10px;
+  color: var(--apple-ink);
+}
+
+.platform-page h3 {
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin: 28px 0 12px;
+  color: var(--apple-ink);
+}
+
+.platform-page p {
+  color: var(--apple-secondary);
+  font-size: 14px;
+  line-height: 1.6;
+  max-width: 72ch;
+  margin: 0 0 16px;
+}
+
+/* Status Banner / Pill */
+#platformStatus, #operatorStatus {
+  display: inline-block;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--apple-blue);
+  background: var(--apple-blue-subtle);
+  padding: 6px 16px;
+  border-radius: var(--apple-radius-pill);
+  margin: 0 0 20px;
+  empty-cells: hide;
+  transition: all 0.2s ease;
+}
+#platformStatus:empty, #operatorStatus:empty { display: none; }
+
+/* Apple-style Forms & Inputs */
+.platform-page form {
+  display: grid;
+  gap: 16px;
+  margin: 24px 0;
+  box-sizing: border-box;
+}
+
+.platform-page label {
+  display: block;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--apple-secondary);
+}
+
+.platform-page fieldset[data-community-controls] {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-inline-size: 0;
+}
+
+.platform-page input:not([type=checkbox]),
+.platform-page select,
+.platform-page textarea {
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 6px;
+  padding: 9px 13px;
+  border: 1px solid var(--apple-line);
+  border-radius: var(--apple-radius-md);
+  color: var(--apple-ink);
+  background: var(--apple-fill);
+  font: inherit;
+  font-size: 14px;
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+  outline: none;
+}
+
+.platform-page input:not([type=checkbox]):focus,
+.platform-page select:focus,
+.platform-page textarea:focus {
+  background: var(--apple-paper);
+  border-color: var(--apple-blue);
+  box-shadow: 0 0 0 3.5px var(--apple-blue-glow);
+}
+
+.platform-page textarea {
+  resize: vertical;
+  min-height: 100px;
+  line-height: 1.6;
+}
+
+/* Apple Buttons */
+.platform-page button {
+  cursor: pointer;
+  border: 1px solid var(--apple-line);
+  border-radius: var(--apple-radius-pill);
+  background: var(--apple-paper);
+  color: var(--apple-ink);
+  padding: 8px 18px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: all 0.15s var(--spring-smooth);
+  user-select: none;
+}
+
+.platform-page button:hover:not(:disabled) {
+  background: var(--apple-fill-hover);
+  border-color: rgba(0, 0, 0, 0.12);
+}
+
+.platform-page button:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.platform-page button[type=submit] {
+  background: var(--apple-blue);
+  color: #ffffff;
+  border-color: var(--apple-blue);
+  font-weight: 600;
+  padding: 9px 22px;
+  box-shadow: 0 2px 8px var(--apple-blue-glow);
+  justify-self: start;
+}
+
+.platform-page button[type=submit]:hover:not(:disabled) {
+  background: var(--apple-blue-hover);
+  border-color: var(--apple-blue-hover);
+  box-shadow: 0 4px 14px var(--apple-blue-glow);
+}
+
+.platform-page button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none !important;
+}
+
+.platform-page :focus-visible {
+  outline: 3px solid var(--apple-blue);
+  outline-offset: 2px;
+}
+
+/* Quick Scenarios & Inline Controls */
+.platform-inline, .platform-scenarios {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.platform-scenarios { margin-bottom: 20px; }
+
+.platform-scenarios button {
+  background: var(--apple-fill);
+  border: 1px solid transparent;
+  color: var(--apple-ink);
+  padding: 6px 14px;
+  font-size: 12.5px;
+  border-radius: var(--apple-radius-pill);
+}
+
+.platform-scenarios button:hover {
+  background: var(--apple-blue-subtle);
+  border-color: var(--apple-blue-subtle);
+  color: var(--apple-blue);
+}
+
+.platform-inline input[type=number] {
+  width: 110px;
+}
+
+.platform-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+/* Checkbox Alignment */
+.platform-page input[type=checkbox] {
+  margin-right: 8px;
+  accent-color: var(--apple-blue);
+  transform: translateY(1px);
+}
+
+/* Code & Pre Blocks (Xcode / Terminal Vibe) */
+.platform-page pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 16px 20px;
+  background: var(--apple-fill);
+  border: 1px solid var(--apple-line);
+  border-radius: var(--apple-radius-md);
+  line-height: 1.65;
+  font-size: 13px;
+  font-family: var(--apple-font-mono);
+  color: var(--apple-ink);
+}
+
+/* AI Result Island */
+.platform-result {
+  border-left: 3px solid var(--apple-blue);
+  background: var(--apple-fill);
+  border-radius: 0 var(--apple-radius-md) var(--apple-radius-md) 0;
+  padding: 16px 22px;
+  margin: 24px 0;
+}
+
+.platform-result pre {
+  background: transparent;
+  border: none;
+  font: inherit;
+  padding: 0;
+  margin: 0;
+}
+
+#modelBill {
+  font-size: 12.5px;
+  color: var(--apple-secondary);
+  margin-bottom: 10px;
+  font-weight: 500;
+}
+
+/* Apple Data Tables */
+.platform-page table {
+  border-collapse: separate;
+  border-spacing: 0;
+  width: 100%;
+  text-align: left;
+  font-size: 13.5px;
+  margin: 16px 0;
+  border: 1px solid var(--apple-line);
+  border-radius: var(--apple-radius-md);
+  overflow: hidden;
+}
+
+.platform-page th {
+  padding: 12px 16px;
+  background: var(--apple-fill);
+  color: var(--apple-secondary);
+  font-weight: 600;
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  border-bottom: 1px solid var(--apple-line);
+}
+
+.platform-page td {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--apple-line);
+  color: var(--apple-ink);
+  overflow-wrap: anywhere;
+}
+
+.platform-page tr:last-child td {
+  border-bottom: none;
+}
+
+.platform-page tr:hover td {
+  background: var(--apple-fill-hover);
+}
+
+.platform-page output {
+  display: block;
+  overflow-wrap: anywhere;
+  padding: 14px 18px;
+  background: var(--apple-blue-subtle);
+  border-radius: var(--apple-radius-md);
+  border: 1px solid rgba(0, 113, 227, 0.2);
+  color: var(--apple-blue);
+  font-family: var(--apple-font-mono);
+  font-size: 13.5px;
+  margin: 12px 0;
+}
+
+/* Apple-style Game Board (连连看) */
+.game-board {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  max-width: 440px;
+  gap: 8px;
+  margin: 24px 0;
+  padding: 12px;
+  background: var(--apple-fill);
+  border-radius: var(--apple-radius-lg);
+  border: 1px solid var(--apple-line);
+  box-sizing: border-box;
+}
+
+.game-board button {
+  aspect-ratio: 1;
+  padding: 0;
+  min-width: 0;
+  font-size: 20px;
+  border-radius: var(--apple-radius-md);
+  background: var(--apple-paper);
+  border: 1px solid var(--apple-line);
+  box-shadow: var(--apple-shadow-sm);
+  transition: all 0.15s var(--spring-smooth);
+}
+
+.game-board button:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+}
+
+.game-board button[aria-pressed=true] {
+  background: var(--apple-blue-subtle);
+  border-color: var(--apple-blue);
+  color: var(--apple-blue);
+  box-shadow: 0 0 0 2px var(--apple-blue);
+}
+
+/* Monospace JSON & Payload Inputs */
+#reviewPayload, #publicationPayload, #resolutionPayload, #reviewEvidence, #publicationRecords, #metricsResult, #manualQueue {
+  font-family: var(--apple-font-mono);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+/* Operation Review Queues */
+#reviewQueue, #manualQueue {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 14px 0;
+}
+#reviewQueue button, #manualQueue button {
+  justify-content: flex-start;
+  text-align: left;
+  padding: 10px 16px;
+  border-radius: var(--apple-radius-md);
+  background: var(--apple-fill);
+  border: 1px solid var(--apple-line);
+  font-size: 13px;
+  width: 100%;
+  box-sizing: border-box;
+}
+#reviewQueue button:hover, #manualQueue button:hover {
+  background: var(--apple-blue-subtle);
+  border-color: var(--apple-blue);
+  color: var(--apple-blue);
+}
+
+/* Accessibility Skip Link */
+.platform-skip {
+  position: absolute;
+  top: -60px;
+  left: 14px;
+  padding: 8px 16px;
+  background: var(--apple-blue);
+  color: #fff;
+  border-radius: var(--apple-radius-pill);
+  font-size: 13px;
+  z-index: 100;
+  transition: top 0.2s ease;
+}
+.platform-skip:focus { top: 12px; }
+
+/* Responsive Adaptations */
+@media (max-width: 768px) {
+  .platform-layout {
+    display: block;
+    max-width: 100%;
+  }
+  .platform-layout > nav {
+    position: sticky;
+    top: 52px;
+    z-index: 40;
+    flex-direction: row;
+    overflow-x: auto;
+    padding: 10px 16px;
+    gap: 6px;
+    background: var(--apple-paper-translucent);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--apple-line);
+    margin: 0;
+    box-sizing: border-box;
+  }
+  .platform-layout > nav a {
+    white-space: nowrap;
+    padding: 6px 12px;
+    font-size: 13px;
+  }
+  .platform-page main {
+    padding: 20px 16px 60px;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+  .platform-page section {
+    padding: 22px 16px;
+    border-radius: var(--apple-radius-md);
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+  .platform-fields {
+    grid-template-columns: 1fr;
+  }
+  .platform-header {
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 12px 16px;
+  }
+  .platform-page table {
+    display: block;
+    overflow-x: auto;
+  }
+  .platform-page pre {
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+}

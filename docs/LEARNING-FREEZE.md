@@ -1,5 +1,29 @@
 # Big Market 学习冻结基线
 
+## 2026-10-19 前端桌面专项
+
+当前工作区的 `npm run typecheck:web`、`npm run build:web`、`npm run lint`
+和 `npm run test:unit` 通过，单元测试为 3 文件／21 项。
+对本次构建的 `dist/big-market-web` 使用 `tests/preview-console.py 15174`
+提供静态预览，执行
+`E2E_BASE_URL=http://127.0.0.1:15174 npx playwright test tests/e2e/console-ui.spec.js --grep-invert mobile`，
+Chromium 20 项通过。新增检查覆盖活动奖品列表更新、空数据与失败清理，六个页面的
+快捷刷新查询、深色标题与命令面板文字对比度，以及聊天成功／失败返回时的跨会话等待状态。
+截图在本机 `target/console-dark-palette.png`，运行产物在
+`/private/tmp/big-market-frontend-fixes/`。
+
+提交前复审另修复删除会话时的草稿恢复与清理、深色账单回答与管理员表单的背景，
+移除快捷签到的固定奖励金额，并将模拟预览改为并发 HTTP 服务。
+对最终前端构建复跑 `console-ui`、`identity-ui`、`platform-ui`、`platform-admin-ui`、
+`activity-pools-ui`、`task-progress-ui` 六组用例（`--grep-invert mobile`），
+**54 项通过**；其中控制台 22 项包含追加的草稿删除和深色表单回归检查。
+复跑产物在 `/private/tmp/big-market-frontend-commit-final/`。类型检查、构建、Lint
+和 21 项单元测试通过；首次扩大检查的单项失败来自预览静态资源连接重置，
+并发预览下最终整组通过。
+
+本次浏览器使用模拟 API，只证明桌面界面与请求接线；移动端、真实后端、到账、
+供应商推理和完整 acceptance 未在本次重验。既有后端结论仍以各自日期和产物为准。
+
 <!-- completion-sync:current:start -->
 当前核对：2026-10-04，本地范围完成。41 项保持原编号与验收合同：29 项属于可在本地完成的主线，9 项保留外部真实正向标准，T06–T08 共 3 项保持独立候选。逐项源码、局部证据和状态见 [本轮覆盖记录](./ai-credit-platform-completion-coverage.md)。真实供应商成功付费调用、真实资源回馈正向到账、付费首用及成熟 cohort 仍待验证；不使用受控模拟、合成合同账本或人工审核替代真实业务事实。
 
