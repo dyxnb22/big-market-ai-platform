@@ -63,7 +63,7 @@ Chatbot 扣费在 AI 调用失败时显式退款。退款请求以
 
 ## 运营回滚
 
-本地学习场景下，回滚指将配置恢复为默认本地开发值、在修改 outbox 行为前停止派发 Job，并重新跑冒烟检查。详细步骤见 `docs/operations-checklist.md` 与 `docs/production-readiness-learning.md`。
+本地回滚先核对接受中的操作，修改 outbox 行为前停止派发 Job；关闭新接受时保留 storage／恢复，再按原凭据核对。执行见 [运维](../operations-checklist.md)，切换合同见 [迁移指南](../platform-migration.md#暂停与回滚)。
 
 ## 高风险变更区域
 
@@ -75,7 +75,7 @@ Chatbot 扣费在 AI 调用失败时显式退款。退款请求以
 | Award-credit outbox | 奖品完成从直写变为异步派发 | 保持 DDL、dispatcher 与重复键行为有文档 |
 | 各领域 task outbox | 改变任务归属与重试面 | 保持 outbox DDL 引用与共享 task 派发路径有文档 |
 | DLQ 重放 | 自动重放可能重复积分或发奖 | 保持 DLQ 日志；重放前需人工幂等评审 |
-| 真实用户体系 | 持久化凭证、身份与会话版本改变认证依赖 | 扩展分支已实现；保留原账务 userId，种子不覆盖既有权限；验证边界见整合记录 |
+| 真实用户体系 | 持久化凭证、身份与会话版本改变认证依赖 | 当前已实现；保留原账务 userId，种子不覆盖既有权限；实际验证见 LEARNING-FREEZE |
 
 回滚原则：
 
@@ -84,4 +84,4 @@ Chatbot 扣费在 AI 调用失败时显式退款。退款请求以
 - 修改 outbox 归属前先停止派发 Job。
 - 任何重试或回滚练习后，核对账户余额、额度剩余、中奖记录与 task 状态。
 
-另见 `docs/data-and-outbox.md` 与 `archive/risky-changes-remediation.md`。
+维护约束见 [数据与一致性](../data-and-outbox.md#维护约束)，启用／回滚见 [迁移指南](../platform-migration.md)。

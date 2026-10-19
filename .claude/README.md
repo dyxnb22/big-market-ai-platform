@@ -15,5 +15,5 @@ For agent guidance use:
 - `docs/LEARNING-FREEZE.md`
 - `docs/data-and-outbox.md`
 
-Use the current final-topology audit and freeze documents as the source of
-truth. Standalone Provider applications are not part of the final topology.
+Use the maintenance documents linked from README; current evidence is maintained
+only in LEARNING-FREEZE. Standalone Provider applications are outside the fixed topology.

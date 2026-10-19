@@ -12,16 +12,16 @@ description: >-
 
 | Check | Catches | Limitation |
 | --- | --- | --- |
-| `mvn -pl <module> -am test` | Unit/Mockito | Not Spring Context / wiring |
+| `mvn -pl <module> -am test` | Selected module tests, including Context tests if present | Depends on the selected tests; does not prove Docker runtime |
 | `mvn -B clean verify -DfailIfNoTests=false` | Clean 20-module reactor and Context tests | Does not prove Docker runtime or business state |
 | Service `@SpringBootTest` | Missing beans, bad scan | Needs test deps/config |
 | Mapper SqlSessionFactory test | Duplicate statement ids | Per-launcher XML only |
-| `./scripts/validate-microservices-stack.sh` | Health + smoke (no auto-start unless `--start-stack`) | Not full business path |
+| `./scripts/validate-microservices-stack.sh` | Verify + migrations + health + smoke (auto-start only with `--start-stack`) | Mutates reachable MySQL; not the full business path |
 | `./scripts/smoke-test-microservices.sh` | Basic health/routing | Not logged-in draw/MQ final state |
 | `./scripts/smoke-api.sh` | HTTP reachability | Often prints only — weak assertions |
-| `./scripts/validate-microservices-runtime-safety.sh` | Some static patterns | **Known false green** — never sole gate |
+| `./scripts/validate-microservices-runtime-safety.sh` | Some static patterns | Can miss runtime failures or report static false alarms; exact current limitations are in LEARNING-FREEZE |
 | Manual/DB check after Docker | Real closed loop | Heavier |
-| `npm test` (Playwright) | UI flows | Many tests are visibility-only |
+| `npm test` (Playwright) | Mocked API UI cases and real-stack flows | Mocked cases do not prove authorization or account effects |
 
 ## Recommended by change type
 
@@ -30,24 +30,12 @@ description: >-
 - **Frontend stage/logout:** Playwright or manual assert activityId + revoked JWT.
 - **Docs-only:** no stack required.
 
-## Typical commands
+## Execution entry
 
-```bash
-mvn -pl big-market-market-service,big-market-message-job-service -am test
-./scripts/validate-microservices-stack.sh          # requires stack already up
-./scripts/validate-microservices-stack.sh --start-stack   # opt-in compose up
-./scripts/smoke-test-microservices.sh
-./scripts/smoke-api.sh
-npm test
-```
-
-Full stack (manual — scripts do not auto-start unless `--start-stack`):
-
-```bash
-docker compose -f docs/dev-ops/docker-compose-environment.yml up -d
-docker compose up --build -d
-./scripts/acceptance.sh --reuse
-```
+Use `docs/operations-checklist.md` for commands, modes, side effects and isolated verification;
+`docs/platform-migration.md` for storage/admissions and cutover.
+Read tool versions from `docs/technology-stack.md` and current gate limitations from LEARNING-FREEZE.
+Both stack validation and acceptance can migrate reachable MySQL without start-stack.
 
 ## Reporting
 

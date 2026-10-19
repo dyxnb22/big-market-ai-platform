@@ -18,13 +18,13 @@ alwaysApply: false
 
 # Money-path safety
 
-Also read: `docs/data-and-outbox.md`, `docs/learning/archive/risky-changes-remediation.md`, skill `money-path-change`.
+Read `docs/data-and-outbox.md` maintenance constraints and skill `money-path-change`; activation/pause rules are in `docs/platform-migration.md`.
 
 - Preserve idempotency keys: `out_business_no`, `award_order_id`, `message_id`, chatbot `requestId`, quota ledger keys.
 - Prefer **idempotent record first**, then stock DECR / remote debit. Never treat INDEX_DUP as success if side effects already ran.
 - Distinguish sync failure vs **UNKNOWN** (timeout after possible success); UNKNOWN needs query-by-bizNo, not blind retry debit.
-- Award completion must not mark `completed` before dispatch/credit actually finished (or use explicit `dispatching` state).
+- For the legacy local credit award, `award_state=completed` means a durable dispatch task was accepted. Verify `credit_award_task=dispatched` and the matching account ledger before reporting credit arrival. New reward grants use the account operation receipt for their terminal result.
 - Strategy chain takeover (weight/blacklist) must still go through stock reservation for finite awards.
-- DB-router: set shard by `userId`/`dbIdx` for pending/chat/confirm tables that exist only on `big_market_01/02`; avoid writing default `db00`.
+- DB-router: select the user shard for chat sessions, credit-award tasks and stock-confirm tasks on `big_market_01/02`. `pending_remote_write_task` is central in `big_market`; preserve that explicit routing.
 - Redis stock queue: ACK/delete only after DB update succeeds; failed DB must requeue or retain.
 - DLQ auto-replay: review idempotency before enabling broad replay.

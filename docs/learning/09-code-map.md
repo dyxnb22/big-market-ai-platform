@@ -66,7 +66,6 @@
 - `big-market-infrastructure/src/main/java/com/dyx/market/infrastructure/adapter/repository/AwardRepository.java`（门面）
 - `big-market-infrastructure/src/main/java/com/dyx/market/infrastructure/adapter/repository/AwardDispatchSupport.java` / `AwardCreditGrantSupport.java`
 - `big-market-infrastructure/src/main/java/com/dyx/market/infrastructure/config/MysqlMybatisConfiguration.java`
-- `big-market-infrastructure/src/main/java/com/dyx/market/infrastructure/config/ElasticsearchMybatisConfiguration.java`（`spring.elasticsearch.datasource.url` 存在时启用）
 
 ## 账户与积分
 
@@ -114,7 +113,7 @@
 - `big-market-message-job-service/src/main/java/com/dyx/market/message/job/config/XxlJobConfig.java`
 - `docs/data-and-outbox.md`（权威：Outbox / 幂等 / compose 覆盖）
 - `docs/operations-checklist.md`
-- `docs/xxl-job-handlers.md`
+- [XXL handler／seed／重放目录](../operations-checklist.md#任务与xxl)
 
 ## 管理端与 Chatbot
 
@@ -130,14 +129,24 @@
 - `big-market-web/login.html` / `login.js` / `login-common.js` — 登录页
 - `big-market-web/admin-login.html` / `admin-login.js` — 管理登录
 - `big-market-web/admin.html` / `admin.js` — 管理端配置
-- `big-market-web/app.js` — 活动 ID 解析、`loadDisplayConfig`、抽奖、Chatbot 门控、抽屉互斥；聊天历史本地保存，抽奖/积分历史从服务端加载
+- `big-market-web/app.js` — 工作台入口／编排，按渠道解析活动、加载公开配置与 Chatbot 门控
+- `big-market-web/src/console-game.ts` — 抽奖／轮盘／签到交互；`src/console-histories.ts` — 历史渲染；`src/console-ops.ts` — 健康展示；`src/console-shared.ts` — 共享工具／本地历史存储
+- `big-market-web/src/platform.ts` / `platform-admin.ts` / `platform-community.ts` — 共享 AI、Key、资源／贡献与运营扩展
+- 根 `vite.config.ts` / `tsconfig.json` / `package.json` — 多页面静态构建、类型检查与前端测试入口
 - `big-market-web/api-client.js` — 网关 API 封装与 JWT 存储
 - `big-market-web/config.js` — API 基址与渠道参数
 - `big-market-web/styles.css` — 聊天居中、落地页滚动、桌面/Web 布局
 
 ## 共享 Starter
 
-- `big-market-starter-web` — `TraceIdFilter`、`CorsAutoConfiguration`、`RedissonSingleServerSupport`、线程池优雅关闭
-- `big-market-starter-data` — `ThreadPoolAutoConfiguration` + `thread.pool.executor.config`（market/account/rebate/message-job 共用）
-- `big-market-starter-dubbo` — 服务间 Dubbo 内部令牌 Filter（`app.internal-rpc`，默认 `enforce=false`）
+- `big-market-starter-web` — `TraceIdFilter`、`CorsAutoConfiguration`、HTTP Security、Jackson 2 Bean、Redis 连接与 Boot 4 OTLP tracing
+- `big-market-starter-data` — `ThreadPoolAutoConfiguration` + `thread.pool.executor.config`（需要线程池的当前启动器共用；没有独立 rebate 启动器）
+- `big-market-starter-dubbo` — 内部令牌 Filter（默认 `enforce=false`、secure 强制 true）与 HTTP／RPC 追踪兼容过滤器；SPI 在 `META-INF/dubbo`
 - `big-market-starter-db-router` / `big-market-starter-ratelimiter`
+
+## AI 平台与受控迁移
+
+- `big-market-market-service/src/main/java/com/dyx/market/market/reward` / `pool` / `platform` — 奖励、有限奖池与增长／贡献／资源 Owner
+- `big-market-chatbot-service/src/main/java/com/dyx/market/chatbot/invocation` — 共享 AI 调用、供应商协议与工具任务
+- `big-market-migration-runner` / `scripts/platform-migrate.sh` — V1–V18 Flyway CLI；不作为常驻服务
+- 当前能力见 [平台机制](../ai-credit-platform.md)，表归属见 [ownership](../microservices-dao-ownership.md)，默认关闭开关／迁移见 [迁移指南](../platform-migration.md)

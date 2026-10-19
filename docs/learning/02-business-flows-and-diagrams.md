@@ -79,7 +79,8 @@ flowchart TD
     D -->|足够| E["写积分扣减订单"]
     E --> F["发出 credit_adjust_success"]
     F --> G["完成活动订单/增加额度"]
-    D -->|不足或扣减失败| H["恢复 Redis SKU 库存"]
+    D -->|明确不足／拒绝| H["按原业务号幂等恢复 SKU 库存"]
+    D -->|UNKNOWN| J["保留订单与原库存预占\n等待账户查询／对账"]
     H --> I["返回积分不足或错误"]
 ```
 
@@ -120,21 +121,19 @@ flowchart TD
     D -->|积分 + Docker 默认 outbox| E["写 credit_award_task"]
     E --> F["DispatchCreditAwardTaskJob"]
     F --> G["account RPC 入账"]
-    D -->|积分 + outbox 关闭| H["直接写用户积分账户"]
     D -->|OpenAI额度| I["调用外部额度网关"]
     E --> J["user_award_record\naward_state=completed\n表示已被发奖流程持久化接管"]
-    H --> J
     I --> J
     G --> K["user_credit_order / balance\n才证明积分账户效果"]
 ```
 
 ## 机制 6：运营上架和查询
 
-- 作用：管理员查询 ES 订单、查看上架列表，并把 `raffle_activity_stage` 从 `create` 改为 `active` 后触发 armory。
-- 代码：`ErpOperateController`、`RaffleActivityStageService`、`ESUserRaffleOrderRepository`。
-- 鉴权：`X-Admin-Token` 或管理员 JWT。
-- 数据：ES 查询和 `raffle_activity_stage` 状态。活动开闭状态位于 `raffle_activity.state`，两者不要混淆。
-- ES 同步原理见 [17-canal-es-sync.md](17-canal-es-sync.md)。
+- 作用：查询活动上架列表，激活／过期 `raffle_activity_stage`，并在激活时触发 armory。
+- 代码：`ErpOperateController`、`RaffleActivityStageService`；当前 ERP 仅保留这三类入口。
+- 鉴权：独立 `X-Admin-Token`，或当前会话为 ADMIN／OPERATOR 的 JWT。
+- 数据：`raffle_activity_stage`；活动本身开闭状态位于 `raffle_activity.state`。
+- ES 订单分页查询已移除，当前用户历史来自 MySQL／account RPC；查询范围见 [架构](../MICROSERVICES.md#数据配置与公开查询)。
 
 ## 机制 7：AI Chat 积分消费
 

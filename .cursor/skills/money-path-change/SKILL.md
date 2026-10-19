@@ -12,7 +12,7 @@ description: >-
 ## Mandatory reads
 
 - `docs/data-and-outbox.md`
-- `docs/learning/archive/risky-changes-remediation.md`
+- `docs/platform-migration.md` (when changing cutover, admissions or recovery)
 - `.cursor/rules/money-path-safety.mdc`
 
 ## Checklist before merge-quality work
@@ -20,8 +20,8 @@ description: >-
 1. **Idempotency key** identified and unique-constrained (or documented why not).
 2. **Side-effect order**: durable idempotent row / reservation **before** Redis DECR or remote debit when redelivery is possible.
 3. **Terminal states**: SUCCESS / REJECTED / UNKNOWN; timeouts are UNKNOWN → query by bizNo.
-4. **Completion vs dispatch**: do not mark award/credit completed before the effect lands (or use intermediate state).
-5. **Shard routing**: pending / chat_session / confirm tasks use user shard, not default db00.
+4. **Completion vs dispatch**: legacy award `completed` proves durable handoff; credit arrival requires the dispatched outbox and original account ledger. New rewards require their account terminal receipt.
+5. **Shard routing**: chat / credit-award / stock-confirm tasks use user shards. Remote-write pending tasks belong to central `big_market`; preserve each repository's routing.
 6. **Stock queue**: DB success then ACK; failure requeues.
 7. **Strategy takeover**: finite awards still reserve stock (BM-005).
 8. **Tests**: at least one duplicate-delivery or timeout case covering the changed path.

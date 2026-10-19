@@ -16,7 +16,7 @@
 
 | 模块 | 边界 |
 | --- | --- |
-| `big-market-web` | 用户端与管理端静态页面（原生 HTML/CSS/JS，非 React）；`app.js` 用户抽奖/Chatbot；`admin.js` 管理配置；API 经网关，桌面/Web 优先 |
+| `big-market-web` | 原生 HTML/CSS＋JS/TS 多页面，Vite 输出静态产物；`app.js` 与 `src/console-*.ts` 拆分工作台，`src/platform*.ts` 承载 AI 扩展，`admin.js` 管理配置；API 经网关 |
 
 ## 共享库
 
@@ -24,11 +24,13 @@
   - **market-service** 扫描：`trigger.http`、`trigger.rpc`、`trigger.application`、`trigger.support`、`trigger.adapter`
   - **message-job-service** 扫描：`trigger.job`、`trigger.listener`（及消费所需 application）；**不得**由 market 扫描 job/listener
 - `big-market-domain`：activity、strategy、award、credit、rebate、auth、task 等领域模型/服务/端口。
-- `big-market-infrastructure`：MyBatis DAO、repository 适配器（含 `MysqlMybatisConfiguration` 共享 MySQL 配置）、Redis、ES、MQ 发布与本地端口实现。
+- `big-market-infrastructure`：MyBatis DAO、repository 适配器（含 `MysqlMybatisConfiguration`）、Redis、MQ、外部调额 RestClient 与本地端口实现；ES 已移除。
 - `big-market-api`：Dubbo API 契约与 DTO（含共用 `ApiResponses`）。
 - `big-market-types`：通用响应码、异常、注解与常量。
 - `big-market-management`：平台配置辅助，供 `admin-service` 与 `chatbot-service` 使用（`PlatformConfigService`）。
 - Starter 模块：DB router、rate limiter、**web**（TraceId、**CorsAutoConfiguration**、Redis 连接封装）、**data**（共享线程池）。运行时开关由 Nacos 订阅能力提供。
+- `big-market-migration-runner`：一次性 Flyway CLI，属于 Maven reactor，不是第八个应用服务；当前 clean reactor 含根项目共 20 模块。
+- `big-market-starter-dubbo`：内部凭证 Filter 与 Micrometer RPC observation 激活兼容；HTTP／OTLP 追踪由 Boot 4 starter 配置。
 
 ## 当前边界
 

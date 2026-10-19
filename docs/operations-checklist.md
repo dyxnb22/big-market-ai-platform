@@ -1,112 +1,188 @@
-# Operations Checklist
+# 本地运维与验收
 
-Use this checklist for the local learning stack.
+从仓库根执行。工具版本见 [技术栈](./technology-stack.md)，实际通过／未验证项只在
+[验证基线](./LEARNING-FREEZE.md) 登记。平台迁移及开关见
+[迁移指南](./platform-migration.md)。
 
-## Startup Checks
+## 启动与检查
 
-- `docker compose -f docs/dev-ops/docker-compose-environment.yml ps`
-- `docker compose ps`
-- `curl -s http://127.0.0.1:8080/actuator/health`
-- Check application service health on ports `8081` through `8086`; there are no additional provider ports.
+```bash
+mvn -version
+mvn clean package -DskipTests
+docker compose -f docs/dev-ops/docker-compose-environment.yml up -d mysql redis rabbitmq nacos xxl-job-admin
+./scripts/apply-stack-migrations.sh
+docker compose up --build -d
+docker compose ps
+curl -fsS http://127.0.0.1:8080/actuator/health
+```
 
-MySQL readiness uses TCP `127.0.0.1`, because the entrypoint's temporary init
-server accepts Unix-socket connections before all init SQL has finished. Wait for
-the TCP readiness probe before applying migrations. The migration entry also
-ensures `credit_award_task_000..003` on both user databases and checks their
-`(user_id, award_order_id)` unique keys before message-job starts.
+根 Compose 启动七后端与 nginx Web；访问 5173，API 经 gateway 8080。
+MySQL TCP healthy 后再迁移；`apply-stack-migrations.sh` 不代替平台 V1–V18 runner。
+需要开发构建时 `npm ci`，`npm run dev:web -- --port 5174`；`web-start.sh` 用 screen，
+会复用 5173 上已有 Web，日志在 `logs/big-market-web.log`。
 
-Run `python3 tests/test-mysql-initialization.py` for an isolated Docker regression:
-full init SQL/readiness, the actual bill join on two MySQL collations, and reused
-volume recovery with existing award receipts. It uses generated containers and
-tmpfs; it does not delete the stack's volumes or prove a full fresh-stack acceptance.
+按需启动 `phpmyadmin redis-admin prometheus grafana jaeger`，不要把残留 Canal 示例当成
+当前启动依赖。Nacos 控制台为容器 8080，当前未映射宿主机；其 readiness 可用
+`docker exec nacos curl -fsS http://localhost:8080/v3/console/health/readiness` 检查。
+Redis 16379、MySQL 13306、RabbitMQ 15672、XXL 9090、Prometheus 9091、
+Grafana 4000、Jaeger 16686；准确端口映射以 Compose 为准。
 
-## Interface Checks
+| Profile | 用途／边界 |
+| --- | --- |
+| local／dev | IDE 单服务调试；并非所有启动器都有同名 YAML，依赖地址按该服务配置 |
+| test | 单元／Context，禁用共享注册订阅，Dubbo cache 写 target；不写共享运行库／registry |
+| docker | 根 Compose 默认学习模式；本地开发凭据、部分保护开关宽松 |
+| docker,secure | secure overlay 的显式凭据／内部 RPC／当前会话 guard，不等于生产安全证明 |
 
-- Login: `POST /api/v1/auth/login`
-- Verify: `GET /api/v1/auth/verify`
-- Registration availability: `GET /api/v1/auth/registration`; `POST /api/v1/auth/register` only when explicitly enabled
-- Current identity: `GET /api/v1/auth/me` with the user's token
-- Account access: ADMIN-only `GET /api/v1/auth/users?userId=…` and `PUT /api/v1/auth/users/{userId}/access` with `expectedVersion`
-- Admin config: `GET /api/v1/admin/config/list`
-- Activity query: `GET /api/v1/raffle/activity/query_stage_activity_id`
-- Draw auth failure: `POST /api/v1/raffle/activity/draw_by_token` without token
-- Chatbot: `POST /api/v1/chatbot/ask`
-- Current chatbot quote: `GET /api/v1/chatbot/pricing` (read-only configuration, not provider health or an accepted bill)
-- Usage bills: `GET /api/v1/chatbot/usage-bills` and `GET /api/v1/chatbot/usage-bills/{invocationId}` with the user's token
-- First-draw progress: `GET /api/v1/rewards/first-draw` returns server progress and claim state; only explicit `POST /api/v1/rewards/first-draw/claim` creates/continues a claim
+Web nginx 使用共享 upstream zone 和 Docker DNS resolve 跟随 gateway IP 变化。
+定向回归入口为 `tests/test-web-gateway-recreation.py`；数据库初始化／混合排序规则／
+旧 outbox 恢复入口为 `tests/test-mysql-initialization.py`，二者不代替完整验收。
 
-Script: `scripts/smoke-api.sh`.
+## 验收
 
-用户工作台导航为概览、AI 对话、活动与奖励、钱包与流水、使用账单、账户设置。真实环境检查报价与新请求一致、账单未知金额不显示为零、暂停后仍能接续原活动单，以及退出先撤销当前 Token。账户设置查询真实登录名／业务 ID／角色／状态；注册默认关闭，开启后只创建 USER，角色或状态修改要求重新登录。离线界面测试见 `tests/e2e/console-ui.spec.js`、`identity-ui.spec.js`、`activity-pools-ui.spec.js` 和 `task-progress-ui.spec.js`；它们拦截 API，不能替代真实授权或到账验收。需要只看布局时可运行 `python3 tests/preview-console.py 15174`，使用页面上标明的模拟数据；该预览不连接业务服务，也不执行领取、兑换或模型调用。
+```bash
+mvn -B clean verify -DfailIfNoTests=false
+./scripts/validate-module-boundaries.sh
+./scripts/validate-mapper-ddl-gates.sh
+./scripts/validate-microservices-runtime-safety.sh
+./scripts/validate-prometheus-config.sh
+npm ci
+npm run typecheck:web
+npm run build:web
+npx playwright install chromium
+./scripts/acceptance.sh --reuse
+```
 
-## Task Checks
+acceptance 包含 Maven、健康／DDL／执行器、真实抽奖到账、Chat 退款与浏览器双跑。
+当前静态门禁／CI 已知问题见验证基线，命令列出不代表它们已全通过。
+浏览器共享演示账号，固定单 worker，核对业务码和账户事实。
 
-MQ 消费者与 XXL handlers 运行在 **`big-market-message-job-service`**；market 日志只覆盖 HTTP/RPC。排障时先看 message-job。
+| 模式 | 行为 |
+| --- | --- |
+| `--reuse` | 保留现有卷，MySQL 可达仍执行栈迁移，业务场景写演示数据 |
+| `--start-stack` | 显式启动／重建；不传则不 compose up |
+| `--fresh --confirm-destroy-volumes --start-stack` | 删除目标卷后重建，验证空卷初始化；先确认目标环境 |
+| `--secure --start-stack` | 使用 secure overlay，要求显式非默认凭据 |
 
-- XXL executor `appname` must be **`big-market-message-job`** (see `docs/dev-ops/mysql/sql/xxl_job.sql` and `message-job-service` `application.yml`). Handler catalog (seed id, default `trigger_status`, money-replay notes): `docs/xxl-job-handlers.md`.
-- Do not stop at XXL Admin HTTP health: its executor group must contain a non-empty registered address. `acceptance.sh` enforces this.
-- `SendMessageTaskJob` scans shared task rows whose retry time is due; after the
-  bounded retry limit, inspect `manual_pending` rows instead of expecting an
-  infinite automatic loop.
-- `UpdateActivitySkuStockJob` flushes activity SKU stock.
-- `UpdateAwardStockJob` flushes award stock.
-- `DispatchCreditAwardTaskJob` dispatches award-credit outbox rows.
-- `StrategyAwardStockConfirmJob` confirms pending `strategy_award_stock_confirm_task` rows after award save.
-- `CreditPayDeliveryReconcileJob` retries stuck `wait_pay` credit-exchange deliveries (CAS `compensating` before refund/SKU restore).
-- `DlqReplayJob` is disabled by default. After idempotency/terminal-state review,
-  an operator moves selected `mq_dead_letter` rows to `reviewed`, enables
-  `JOB_DLQ_REPLAY_ENABLED=true`, and manually enables/triggers the stopped XXL seed.
-- `RemoteWriteReconcileJob` retries `pending_remote_write_task` RPC writes. It caps retries at five and marks exhausted rows `failed`; after fixing the root cause, first inspect with `./scripts/replay-pending-remote-write.sh --dry-run <out-business-no> <operation>`, then replay the exact reviewed key without changing its payload. Valid operations are `credit_create`, `quota_create`, `quota_update`, and `quota_rollback`.
-- `ChatRefundReconcileJob` retries due chat `refund_state=pending` sessions and
-  moves exhausted rows to `manual_pending`; `ChatDeductReconcileJob` does the
-  same for unresolved deductions.
-- `ChatDeductReconcileJob` probes account orders for chat sessions stuck in `deduct_state=deducting`; it marks only the local session and never repeats the debit.
+`validate-microservices-stack.sh` 不传 start-stack 时也会迁移可达的 MySQL；
+这些脚本均有写入行为。失败产物在 `target/acceptance-artifacts/`。
 
-Check consumer/job logs primarily from `big-market-message-job-service`; use `big-market-market-service` for draw/HTTP path only.
+聚焦检查用 `smoke-api.sh`、`smoke-test-microservices.sh`、
+`smoke-raffle-award-e2e.sh` 和 `smoke-chat-refund-e2e.sh`。
+抽奖核对兑换扣款／额度、中奖／MQ、outbox 与原 credit 流水；
+Chat 脚本临时调整再恢复 AI 配置，等待明确远程 1 P 报价，检查原账单扣 1／退 1／净 0，
+以及 pending 通过 XXL 退款；免费失败不能充当付费补偿证据。
 
-## DDL / Init
+## Secure 凭据
 
-- Outbox: `docs/sql/credit-award-task-outbox.sql` (Docker: `docs/dev-ops/mysql/sql/z-credit-award-task-outbox.sql`)
-- Reconcile tables: `docs/sql/reconcile-tables.sql` (Docker: `docs/dev-ops/mysql/sql/z-reconcile-tables.sql`)
-- Bounded retry migration: `docs/sql/migrations/V20260719__bounded-retry-states.sql`
-  (old volumes: run `./scripts/apply-stack-migrations.sh`)
-- Stock confirm outbox: `docs/sql/strategy-award-stock-confirm-task.sql`
-- DLQ reference: `docs/sql/mq-dead-letter.sql`
-- Persistent identity: `z-auth-user.sql`, then `z-identity-users.sql`; check the three added columns, unique login-name index, `auth_user_role`, and `auth_identity_lock.id=1`
-- Task progress: `z-task-progress.sql`; both user databases must have `user_task_event`, its event/source unique keys, and `user_reward_task_progress`
+先提供 `JWT_SECRET`、`APP_INTERNAL_RPC_TOKEN`、`ADMIN_TOKEN`、
+`CHAT_INTERNAL_SERVICE_TOKEN`、`XXL_JOB_TOKEN`、`GATEWAY_APP_TOKEN`、
+`MYSQL_USER`／`MYSQL_ROOT_PASSWORD`、`RABBITMQ_USER`／`RABBITMQ_PASS`、
+`XXL_JOB_ADMIN_USER`／`XXL_JOB_ADMIN_PASSWORD`、
+`GRAFANA_ADMIN_USER`／`GRAFANA_ADMIN_PASSWORD` 与 `APP_AUTH_SEED_USERS`。
+secure acceptance 另要求 `DEMO_USER_ID`／`DEMO_USER_PASSWORD`、
+`DEMO_ADMIN_USER_ID`／`DEMO_ADMIN_PASSWORD` 与种子对应。
 
-## Message Checks
+`apply-stack-migrations.sh` 用明确凭据更新 XXL 管理行；改 auth seed 不轮换已保存密码。
+ARM XXL 镜像通过 `SPRING_APPLICATION_JSON` 的 `xxl.job.accessToken` 接受 token，
+不能仅依赖它忽略的大写变量。以在线地址、受控触发和 callback 200 判断执行器可用。
+secure 优先于 docker，内部 Dubbo enforce 开启；负向入口为 `smoke-security.sh`。
 
-- `send_award` is consumed by `SendAwardConsumer`.
-- `send_rebate` is consumed by `RebateMessageConsumer`.
-- `credit_adjust_success` is consumed by `CreditAdjustSuccessConsumer`.
-- Stock-zero events are consumed by `ActivitySkuStockZeroConsumer`.
-- `reward_grant` is consumed by message-job's reward consumer through market/account owner contracts.
-- `task_progress` is consumed only by message-job's `TaskProgressConsumer` through market RPC. A committed APPLIED/DUPLICATE receipt confirms progress, not credit arrival.
-- DLQ topology (`RabbitMQDlqConfig`): DLX `dlx` → `activity_sku_stock_zero.dlq`, `credit_adjust_success.dlq`, `send_rebate.dlq`, `send_award.dlq`, `reward_grant.dlq`, `task_progress.dlq`.
-- DLQ persistence + `DlqReplayJob` in `RabbitMQDlqConfig` / `mq_dead_letter` table (`business_message_id` reactivation on re-DLQ; replay only `reviewed`).
-- Draw rate limit: Admin `system.rateLimiterSwitch` publishes to Nacos runtime switches; `RaffleDrawApplicationService.draw` uses `@RateLimiterAccessInterceptor`.
+## 隔离验收
 
-## Log Checks
+先构建当前应用／Web 镜像，使用 `scripts/isolated-acceptance.py` 创建专属网络／卷。
+默认私有状态在 Git 忽略的 `data/isolated-acceptance/`，目录 700／文件 600；
+`ISOLATED_ACCEPTANCE_STATE_DIR` 可指向仓库 data 的严格子目录，拒绝目录外路径／符号链接。
+所有 runner 动作与运行用例使用同一变量，同一时刻一套栈占用默认端口。
 
-- Gateway logs contain `traceId`.
-- Service logs contain propagated `traceId`.
-- MQ failures produce task state changes or DLQ logs.
-- Job locks log skipped executions rather than duplicate writes.
+```bash
+export ISOLATED_ACCEPTANCE_STATE_DIR=data/isolated-acceptance-doc-check
+python3 scripts/isolated-acceptance.py start
+python3 scripts/isolated-acceptance.py acceptance
+python3 scripts/isolated-acceptance.py enable-rewards
+python3 scripts/isolated-acceptance.py enable-platform
+python3 tests/test-platform-runtime.py --group all
+python3 tests/test-rewards-runtime.py --case all
+python3 tests/test-secure-runtime.py
+python3 scripts/isolated-acceptance.py acceptance
+python3 scripts/isolated-acceptance.py restore
+```
 
-## Metric Checks
+start 建新卷；恢复已初始化的隔离环境用 resume，先记录／暂停普通容器，失败恢复原集合。
+初次空卷记 fresh，resume 记 reuse；内部 acceptance 使用 reuse 保留测试数据。
+状态为 restored／cleaned／未初始化／非 bm-verify 时拒绝运行用例；resume、acceptance、
+restore 先清除旧通过标记，仅完整成功才重设。失败保留私有状态与卷，不盲目 cleanup。
 
-- Actuator health is enabled on each service.
-- Prometheus scrape config is in `docs/dev-ops/prometheus/prometheus.yml`.
-- Alert rules: `docs/dev-ops/prometheus/rules/big-market-alerts.yml` (pending/failed remote write, DLQ, chat refund/deducting, credit award failed, strategy stock pending/manual).
-- Additional message-job gauges expose legacy task backlog/oldest age/poison
-  rows and chat `manual_pending` rows; alert on sustained growth and review
-  the exact business key before replaying.
-- Grafana config is under `docs/dev-ops/grafana`; the learning stack has annotated
-  dev-only credentials, while secure acceptance requires explicit non-default
-  `GRAFANA_ADMIN_USER` and `GRAFANA_ADMIN_PASSWORD` overrides.
+每阶段先归档 `target/fresh-secure-artifacts/`／acceptance 结果，再启动下一环境。
+默认关闭态另建独立状态目录和空卷，省略两个 enable 动作；
+不通过关旧环境 storage 遗弃在途操作。恢复普通容器不自动迁移普通业务库。
+资源身份核对可用 `test-platform-runtime.py --group resources --reconcile-identities`，
+只沿原 Owner 审计；受控模拟与真实供应商正向证据始终分列。
 
-## Alert runbook (business gauges)
+## 任务与XXL
+
+MQ／XXL 仅在 message-job 激活；market 负责 HTTP／Owner RPC。
+appname 与 `xxl_job_group.app_name` 固定 `big-market-message-job`。
+14 个原 seed 在 `xxl_job.sql`／`z-xxl-job-extra-handlers.sql`；
+奖励／奖池在 `z-reward-claims.sql`／`z-reward-prize-pools.sql`；
+平台恢复 seed 在 `zz-platform-recovery-handlers.sql`；所需业务表按 Flyway 迁移。
+重复迁移保留已选择的 trigger 状态。
+
+| Handler | Seed id | Default `trigger_status` | Money-replay note |
+| --- | ---: | ---: | --- |
+| `updateAwardStockJob` | 1 | 1 | Flushes strategy award Redis stock queue → MySQL ledger; safe to leave on (idempotent by `reservationId`). |
+| `SendMessageTaskJob_DB1` | 2 | 1 | Outbox MQ republish for shard db01, including reward_grant and task_progress; not a money debit itself. |
+| `SendMessageTaskJob_DB2` | 3 | 1 | Same for shard db02. |
+| `UpdateActivitySkuStockJob` | 4 | 1 | Flushes activity SKU stock queue; idempotent by `(sku, lockSurplus)` ledger. |
+| `DispatchCreditAwardTaskJob_DB1` | 5 | 1 | Award-credit outbox → account credit. **Money path**; the handler is always registered and account-side `out_business_no=award_order_id` provides idempotency. |
+| `DispatchCreditAwardTaskJob_DB2` | 6 | 1 | Same for db02. |
+| `StrategyAwardStockConfirmJob_DB1` | 7 | 1 | Confirms pending stock reservations after award save; compensation, not a new debit. |
+| `StrategyAwardStockConfirmJob_DB2` | 8 | 1 | Same for db02. |
+| `CreditPayDeliveryReconcileJob_DB1` | 9 | 1 | Retries stuck credit-exchange deliveries / refunds; **money-adjacent** — review before forcing. |
+| `CreditPayDeliveryReconcileJob_DB2` | 10 | 1 | Same for db02. |
+| `RemoteWriteReconcileJob` | 11 | 1 | Retries `pending_remote_write_task` UNKNOWN outcomes; **money-adjacent**. |
+| `DlqReplayJob` | 12 | 0 | Replays `mq_dead_letter` rows in `reviewed` only. **Money-replay**; keep stopped until operator review + `JOB_DLQ_REPLAY_ENABLED=true`. |
+| `ChatRefundReconcileJob` | 13 | 1 | Retries chat `refund_state=pending`; **money path** but idempotent by `chat_refund_{userId}_{requestId}`. |
+| `ChatDeductReconcileJob` | 14 | 1 | Resolves `deduct_state=deducting` by probing account order `chat_{userId}_{requestId}`; never debits again. |
+| `RewardClaimReconcileJob_DB1` | allocated by migration | 0 | `z-reward-claims.sql`; at most 20 due claims / eight automatic attempts. Probes original account operation and retains UNKNOWN holds. |
+| `RewardClaimReconcileJob_DB2` | allocated by migration | 0 | Same for db02. |
+| `ActivityPoolReconcileJob` | allocated by migration | 0 | `z-reward-prize-pools.sql`; at most 20 original pool tickets / eight attempts. Unknown quota/award results prevent closure; no fresh request IDs. |
+| `AssetAndInvocationRecoveryJob_DB1` | allocated by migration | 0 | `zz-platform-recovery-handlers.sql`; resumes accepted asset/AI intents through Owner RPC. Storage must remain enabled for pending work; never repeats an UNKNOWN provider call. |
+| `AssetAndInvocationRecoveryJob_DB2` | allocated by migration | 0 | Same for db02. |
+| `PlatformWorkflowRecoveryJob_DB1` | allocated by migration | 0 | Same seed sources; resumes original game/resource/tool/feedback operations with bounded retry and Owner receipts. |
+| `PlatformWorkflowRecoveryJob_DB2` | allocated by migration | 0 | Same for db02. |
+
+启动后核对真实在线地址、handler、feature gate 和受控回调；新任务恢复／DLQ replay
+默认暂停。静态 alignment test 与脚本检查的覆盖范围不等于完整种子目录或运行成功。
+
+MQ 主队列为 send_award、send_rebate、credit_adjust_success、activity_sku_stock_zero、
+reward_grant、task_progress，均有 durable .dlq，经 dlx 路由。
+DLQ 持久化到 `mq_dead_letter` 后 ACK；重放只选择 reviewed，
+task_progress 的 APPLIED/DUPLICATE 只证明进度持久化，不证明奖励入账。
+
+## 人工核实与重放
+
+| 原操作 | 查询／动作 | 约束 |
+| --- | --- | --- |
+| 远程写失败 | `replay-pending-remote-write.sh --dry-run <out-business-no> <operation>` 后审核同键重放 | credit_create、quota_create、quota_update、quota_rollback；最多五次自动尝试，不能改 payload |
+| Chat pending／manual_pending | 原 chat_credit_session、account debit/refund 业务号与对账 job | 扣费 UNKNOWN 只查询；修复依赖后沿原号退款，不再次扣费 |
+| MQ DLQ | reviewed 行＋`JOB_DLQ_REPLAY_ENABLED=true`＋启用暂停 seed | 先核对 Owner 终态／摘要／幂等，禁止换信封业务号伪造新资格 |
+| AI 调用 | `/ai/operations/invocations/pending`，原对象 resolve／waive／resume | 保存证据；只推进已确定的原结算／释放，resume 写追加审计 |
+| 工具步骤 | `/ai/tools/operations/pending`、resolve／waive-step／resume | 不替换已交付回答、不越过未知步骤、不清除 attempt 再调用 |
+| 游戏／贡献／资源等 Owner | `/platform/operations/recovery`、`/recovery/resume` | 当前操作者与依据，保留原对象／来源／预算 |
+
+AI／workflow 自动接续最多八次，30 秒起指数退避、最长 30 分钟，耗尽保留人工态。
+已知财务继续沿 Owner 凭据恢复；真正未知调用须先核实，按接受时 24 小时争议政策 waiver：
+用户原资产可按政策释放，但未知供应商 held_cost 保留，仅释放并发槽，
+不能记成确认零成本，也不产生资源回馈。
+
+## 日志与指标
+
+按业务号依次查 gateway／Owner、MQ task、message-job、账户凭据／流水；
+记录 traceId、task／operation ID、状态和截断错误，不输出完整钱路径 payload 或密钥。
+Prometheus 抓取配置／规则在 `docs/dev-ops/prometheus/`，Grafana 在其 provisioning 目录。
+OTLP 环境用 `OTLP_ENDPOINT`，默认 Compose 指向 Jaeger 的 4318/v1/traces；
+日志关联 ID 与真实跨进程 span 要分别核对。
 
 Gauges are published by `BusinessMetricsPublisher` on **message-job** (`big_market_*`).
 
@@ -116,152 +192,3 @@ Gauges are published by `BusinessMetricsPublisher` on **message-job** (`big_mark
 | `StrategyStockConfirmPending` | `big_market_strategy_stock_confirm_pending` | Confirm `StrategyAwardStockConfirmJob`; inspect `strategy_award_stock_confirm_task` pending rows vs award save failures | Restore DB/Redis connectivity; replay job after root cause; avoid double-confirming stock |
 | `PendingRemoteWriteBacklog` / `MqDeadLetterPending` | existing rules | Remote-write reconcile / DLQ review flow above | Review the exact business key; replay failed remote writes with `replay-pending-remote-write.sh` only after root-cause repair, and use `DlqReplayJob` only for reviewed MQ dead letters |
 | Legacy task backlog / chat manual pending | `big_market_legacy_task_backlog`, `big_market_legacy_task_oldest_age_seconds`, `big_market_legacy_task_manual_pending`, `big_market_chat_manual_pending` | Query due/poison rows and inspect `last_error` | Repair dependency, then replay one reviewed idempotency key; do not reset retry metadata blindly |
-
-## Secure profile
-
-- Learning/default compose: `SPRING_PROFILES_ACTIVE=docker` (or local equivalents) — permissive RPC/gateway defaults.
-- Production-like demo:
-  - `docker compose -f docker-compose.yml -f docker-compose.secure.yml up --build -d`
-  - Requires explicit non-dev `JWT_SECRET`, `APP_INTERNAL_RPC_TOKEN`, `ADMIN_TOKEN`, `CHAT_INTERNAL_SERVICE_TOKEN`, `XXL_JOB_TOKEN`, `GATEWAY_APP_TOKEN`, `MYSQL_USER`, `MYSQL_ROOT_PASSWORD`, `RABBITMQ_USER`, `RABBITMQ_PASS`, `XXL_JOB_ADMIN_USER`, `XXL_JOB_ADMIN_PASSWORD`, and `APP_AUTH_SEED_USERS`; `apply-stack-migrations.sh` rotates the XXL admin row from the supplied values. Secure acceptance also requires `DEMO_USER_ID` / `DEMO_USER_PASSWORD` and `DEMO_ADMIN_USER_ID` / `DEMO_ADMIN_PASSWORD` entries matching initial `APP_AUTH_SEED_USERS`. Auth seed initialization preserves existing password hashes and disabled status; a later seed change does not rotate an existing password.
-
-## Expansion branch activation
-
-Follow [AI credit expansion rollout](./ai-credit-platform-rollout.md) for new tables,
-Auth MySQL connection, random-sign cutover, finite-pool publication and recovery-handler registration.
-Storage/admissions default off and sign mode defaults to legacy. The expansion
-branch passes clean verification (19 modules, 235 tests), Context, and actual
-isolated fresh/secure activation checks. Random sign, task events, manual claims,
-finite pools, five real process-exit boundaries and identity persistence passed
-172 assertions, with another 27 live secure assertions. Enabled-stack Playwright
-passed 47 tests twice; restored-default Playwright passed 46 twice. See
-[implementation plan section 12](./ai-credit-platform-implementation-plan.md#12-2026-10-03freshsecure-与新奖励启用验收)
-for hashes, artifacts and remaining runtime boundaries.
-Check the four central pool tables and paused `ActivityPoolReconcileJob` seed after
-migration, then verify its real executor address and a controlled trigger before
-enabling it. Unknown pool tickets must retain their original IDs and budget;
-do not close/release a pool merely because eight automatic attempts ran out.
-
-Task events default off. Follow rollout section 8: migrate, enable task storage,
-verify the consumer/DLQ and existing SendMessageTaskJob registration, then enable
-the market producer. Pause production while retaining storage for pending events.
-Historical status reads may repair progress from original owner facts; neither
-those reads nor MQ consumption may create a claim, reserve budget or grant credit.
-Review the stable user/type/order source before replaying task-progress DLQ rows.
-
-E0b runtime checks: configure `AUTH_SEED_ADMIN_USER_IDS` before the first role
-initialization, and keep the Auth URL/internal credential consistent in market,
-chatbot and admin. All four services default to current-session checks; secure
-forces them on. A user named admin or an old username allowlist does not grant
-JWT privileges. Confirm old/unversioned tokens fail, disabled tokens fail across
-all three callers, re-enabled accounts require new login, revoked roles stay
-revoked after restart, stale access edits return a conflict, and concurrent edits
-cannot remove the last active ADMIN. Preserve the original user/request for a
-pending paid-chat refund when the account changes mid-call. The H2/MockMvc tests
-cover the local contracts; Docker now also verifies registration, cross-service
-disabled-token rejection, re-login after activation, persisted password/status/roles
-and concurrent last-administrator protection. Password rotation used an isolated
-stored-hash fixture, not a new rotation HTTP API; see implementation plan section 12.
-
-E0–E1 historical runtime checks (2026-10-03): isolated fresh/secure and activated rewards
-passed complete acceptance, real raffle/account closure and paid charge/refund
-receipts. Original storage mounts were retained; all seven restored launchers
-match the final clean JAR hashes. Normal rewards remain off, sign mode legacy,
-registration off, and three new recovery seeds paused. See implementation plan
-section 12; the historical July freeze evidence remains separate.
-
-For repeatable isolation, build current images, then use
-`scripts/isolated-acceptance.py start`, `acceptance`, `enable-rewards`, the runtime
-probes, another `acceptance`, and `restore`. Private generated
-credentials/configuration are stored under ignored `data/isolated-acceptance/`
-(directory 700/files 600) by default. `ISOLATED_ACCEPTANCE_STATE_DIR` selects a
-strict child of this repository's `data/`; relative paths resolve from the repository
-root, and paths or symlinks escaping that directory are rejected. Use the same value
-for every runner action and runtime probe. Retain the old isolated state and volumes
-for this integration; do not run cleanup or upgrade the normal environment.
-The runner uses exclusive default host ports and new dedicated volumes; it does
-not remove the normal stack's volumes. Public provenance, validation results and
-restoration evidence are under `target/fresh-secure-artifacts/`.
-
-`fresh-provenance.json` records the initial empty-volume origin. Startup logs and
-`fresh-secure-summary.txt` distinguish `entry_mode=fresh` from `entry_mode=reuse`,
-with matching `fresh=true|false` and the isolated prefix. A resumed initialized
-environment is reuse; acceptance internally uses `--reuse` in both cases to preserve
-data. Archive each phase's public artifacts before another environment writes to
-these shared output directories.
-
-Acceptance, feature activation and the platform/reward/security runtime probes share
-the runner's `require_active_isolated` guard. They reject restored, cleaned,
-uninitialized or non-`bm-verify-` state. Resume, acceptance and restore invalidate the
-old `acceptance_passed` before execution; only a completed acceptance sets it true.
-Failed feature activation leaves its corresponding enabled marker false.
-
-The ARM XXL 2.5.0 admin image requires `SPRING_APPLICATION_JSON` with
-`xxl.job.accessToken`; its ignored uppercase variable alone is insufficient.
-Confirm real executor registration and manual handle callback 200.
-Secure gateway requires an explicit `GATEWAY_APP_TOKEN`.
-
-Use `python3 tests/test-web-gateway-recreation.py` after the web image is built to
-verify its API/health proxy follows a changed gateway IP without restarting.
-The refund script waits for a remote 1-credit quote and verifies the original
-bill has charge=1/refund=1/net=0 before declaring immediate refund PASS.
-`secure` takes precedence over `docker` in `DefaultCredentialGuard`; public defaults
-are rejected. All Dubbo launchers set `app.internal-rpc.enforce=true` in secure.
-- Negative checks: `./scripts/smoke-security.sh`
-- Acceptance: `./scripts/acceptance.sh` (default `--reuse`, **does not** auto-start Docker). Use `--start-stack` only when you want the script to `compose up` (CI bootstrap).
-- `scripts/validate-microservices-runtime-safety.sh` is not sufficient alone; run Maven boot-related tests and stack smoke after changes.
-
-## Acceptance entry (preferred)
-
-Gates (Maven + health + DDL/XXL + real raffle-award/account closure + Chat compensation + Playwright twice; the shared demo account is run with one worker; optional secure). **No implicit `docker compose up`.**
-
-| Mode | Proves | Notes |
-| --- | --- | --- |
-| `--reuse` (default) | Old volumes still work | Stack must already be healthy, or pass `--start-stack` |
-| `--fresh --confirm-destroy-volumes` | Full init from empty volumes | Destructive; still needs `--start-stack` to rebuild |
-| `--secure` | Non-default credentials + `smoke-security.sh` | Requires `DEMO_*` / `ADMIN_TOKEN` / `GRAFANA_*` env |
-
-```bash
-# Manual start (recommended locally — avoids surprise containers)
-docker compose -f docs/dev-ops/docker-compose-environment.yml up -d mysql redis rabbitmq nacos xxl-job-admin elasticsearch
-./scripts/apply-stack-migrations.sh
-docker compose up --build -d
-
-./scripts/acceptance.sh --reuse
-./scripts/acceptance.sh --secure --start-stack   # CI / bootstrap with secure overlay
-./scripts/acceptance.sh --fresh --confirm-destroy-volumes --start-stack
-```
-
-Failure dumps go to `target/acceptance-artifacts/` (`compose ps`, service logs, health snapshot, summary).
-
-Do not treat `validate-microservices-runtime-safety.sh` alone as closed-loop proof.
-
-## Completion Standard
-
-For this learning project, local build and smoke validation replace real
-production observation windows. Record any unavailable dependency honestly and
-rerun once the dependency is available. Prefer `./scripts/acceptance.sh`;
-confirm Maven module tests green, Docker stack up, real raffle-award/account
-closure, Chat compensation, and Playwright. Current verified/unverified
-boundaries are recorded in `docs/LEARNING-FREEZE.md`.
-
-## E2–E4 验收入口
-
-- 新页面为 `/platform.html` 和 `/platform-admin.html`；Vite 构建输出静态页面，先运行 `npm run typecheck:web` 与 `npm run build:web`。
-- 在隔离 fresh／secure 基线通过后，运行 `python3 scripts/isolated-acceptance.py enable-platform`，再运行 `python3 tests/test-platform-runtime.py --group all`。此脚本拒绝使用已恢复的默认栈；受控模型明确标注模拟，不能证明真实付费成功。
-- `AssetAndInvocationRecoveryJob_DB1/DB2`、`PlatformWorkflowRecoveryJob_DB1/DB2` 属于 `big-market-message-job`；V17 及 `zz-platform-recovery-handlers.sql` 按原 appname 保留暂停 seed。须核对实际地址与受控触发回调，不能只看健康端点。
-- 先迁移三业务库，启用 storage，再发布有限预算、容量与模型版本，最后启用 admissions；暂停新请求时继续保留 storage 和原操作恢复。全部变量见 `.env.platform.example` 与代码交接。
-- MySQL 运行验收覆盖同用户并发预留与 Key 上限。原操作无法确认时查询同一凭据；不重新发送供应商请求，不通过改业务号绕过 UNKNOWN。
-- 本机若启用 SOCKS 全局代理，验收 Java 探针使用进程级 `-DsocksProxyHost=` 直连隔离 Docker 私网；系统和外部 HTTPS 代理保持原设置。
-- Flyway 使用单一 `scripts/platform-migrate.sh` runner。已执行 V1–V18 不改校验和；不用 repair 或重新初始化旧卷处置升级问题。供应商成功调用、资源真实用量回馈与成熟 cohort 的证据边界见实施计划。
-
-2026-10-04 整合后从恢复状态接续：先保全源码及私有状态，`resume` 会记录并暂停当前普通运行集合，启动保留的隔离环境，并使旧通过标记失效；失败恢复原集合。资源新接受前使用原目录的 identity 审计接口归一历史绑定，同时核对预算和在途占用不变，并发布 RESOURCE／CONTRIBUTOR 两类累计与日限额。接续资源用例入口为 `python3 tests/test-platform-runtime.py --group resources --reconcile-identities`；完整 `--group all` 包含 request_gate 和 large_tools，两组也支持独立运行。当前结果见 [整合记录](./ai-credit-platform-integration-status.md)。
-
-默认关闭态在另一套空卷中验证。先归档启用态证据并 restore 旧环境，保留旧六卷及私有状态，然后从仓库根执行：
-
-```bash
-ISOLATED_ACCEPTANCE_STATE_DIR=data/isolated-acceptance-defaults-20261004 python3 scripts/isolated-acceptance.py start
-ISOLATED_ACCEPTANCE_STATE_DIR=data/isolated-acceptance-defaults-20261004 python3 scripts/isolated-acceptance.py acceptance
-ISOLATED_ACCEPTANCE_STATE_DIR=data/isolated-acceptance-defaults-20261004 python3 scripts/isolated-acceptance.py restore
-```
-
-这会另建六个专属空卷，扩展开关保持默认关闭，不运行 enable-rewards／enable-platform；安全用例也必须带同一状态目录变量。不要通过关闭旧启用环境的 storage 遗弃原在途操作。两套环境都保留证据和卷，退出后恢复原普通容器；不迁移普通库或部署新镜像，不执行 cleanup。命令安排本身不表示阶段验收已通过。

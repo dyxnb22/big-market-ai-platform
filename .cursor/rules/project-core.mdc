@@ -5,11 +5,11 @@ alwaysApply: true
 
 # Project core
 
-- Stack: Java 17 + Spring Boot 3.5 microservices + Dubbo/Nacos + RabbitMQ + XXL-Job + MySQL + Redis; frontend `big-market-web` is static HTML/JS (not React). Stack ADR: `docs/adr/2026-07-18-stack-upgrade.md`.
+- Runtime/compiler/dependency facts: `docs/technology-stack.md`. Frontend uses static HTML/CSS and JS/TS modules built by Vite.
 - Architecture entry: `docs/MICROSERVICES.md`. Current readiness boundary: `docs/LEARNING-FREEZE.md`. Agent entry: `AGENTS.md`.
-- Final application ports: gateway `8080`, auth `8081`, admin `8082`, market `8083`, chatbot `8084`, message-job `8085`, account `8086`. The frontend is `big-market-web` on `5173`.
+- Fixed seven-service topology and ports are maintained in MICROSERVICES; current business contract is `docs/ai-credit-platform.md`, migration/activation contract is `docs/platform-migration.md`.
 - Rebate and strategy are fixed local capabilities inside market. Award credit dispatch is fixed in message-job through the local outbox and account RPC. Do not recreate standalone Provider applications, Provider Compose files, or removed mode switches.
 - Doc vs code conflict → trust **code/config/SQL**, then update docs.
-- A clean build proves compilation and Context wiring, not runtime business closure. Claim the final topology as runtime-verified only after `acceptance.sh` has run against this working tree.
+- A clean verify proves compilation and the Context tests that ran. Record runtime checks by scope; full acceptance requires `acceptance.sh` against the same artifacts. Historical fresh/secure/browser evidence does not verify a later stack upgrade.
 - Prefer ports/adapters over cross-domain DAO use; ownership doc is guidance, not a compiler guarantee.
 - Commit only when the user explicitly asks.

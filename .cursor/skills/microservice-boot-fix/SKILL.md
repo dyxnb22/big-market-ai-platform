@@ -16,7 +16,7 @@ description: >-
 2. Trace `@Autowired` from Controllers/Listeners/Jobs → `trigger.application` / `adapter`.
 3. Grep mapper XML for duplicate `id="..."` within the same file.
 4. Compare `xxl.job.executor.appname` in message-job `application.yml` vs `docs/dev-ops/mysql/sql/xxl_job.sql` `xxl_job_group.app_name`.
-5. List `@XxlJob` handlers vs `xxl_job_info.executor_handler` + `trigger_status`.
+5. Compare `@XxlJob` handlers against the full Tasks/XXL catalog in `docs/operations-checklist.md`, then check live `xxl_job_info` and registration. Known static-gate coverage limits are in LEARNING-FREEZE.
 
 ## Fix order (do not reorder)
 
@@ -35,7 +35,7 @@ description: >-
 ### BM-003 XXL
 
 - Unify appname and SQL group (one name everywhere; document the choice).
-- Seed all required handlers; enable (`trigger_status=1`) those needed for demo.
+- Seed all required handlers under `big-market-message-job`; preserve the documented stopped defaults for reward/pool/platform recovery and reviewed DLQ replay. Check feature gates and live registration before deliberately enabling a seed.
 - Optional gate: reflect `@XxlJob` names and diff against SQL.
 
 ## Required tests

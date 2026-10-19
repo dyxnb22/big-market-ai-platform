@@ -16,8 +16,9 @@ launcher and service-level SQL ownership is not yet fully enforced.
 ## Contexts
 
 activity / draw; account / quota; credit; fulfillment / award; rebate;
-strategy; task / outbox; chat billing / compensation; MQ / DLQ; query / ES;
-auth; admin / config; chatbot.
+strategy; task / outbox; chat billing / compensation; MQ / DLQ; history reads;
+auth / API keys; admin / config; chatbot / shared AI / tools; rewards / finite
+pools; P/G assets / entitlements; game / contribution / resource / growth.
 
 ## Owner rules
 
@@ -35,7 +36,7 @@ proof of strict single-writer isolation:
 | message-job | Producers may append to `task`, `pending_remote_write_task`, and stock-confirm tasks through typed Ports. `message-job` alone advances retry/failed/manual/done states and owns DLQ persistence. |
 | chatbot | `chat_invocation` on user shards is owned and written by chatbot. `ChatInvocationRepository` uses the injected routing datasource and explicit `DBRouterTemplate` routing, with single-statement CAS for execution ownership. It joins `chat_credit_session` as a registered read exception to show authoritative deduction/refund facts; it does not advance that session or write credit balances. Existing chatbot refund bookkeeping remains the earlier controlled exception. |
 
-Expansion reward receipts: account owns `credit_grant_operation` on both user
+Reward receipts: account owns `credit_grant_operation` on both user
 shards. `IAccountRewardGrantService` exposes grant/query/cancel with an immutable
 input fingerprint. The optional grant metadata is carried through the existing
 credit aggregate; receipt, conditional account update, original credit order and
@@ -45,7 +46,7 @@ datasource as MyBatis and does not publish events or own market reward budgets.
 Legacy commands without grant metadata follow the existing path. New reward
 consumers must use this typed contract and explicitly check the receipt state.
 
-Expansion task rewards: market owns central `reward_rule`, `reward_budget`,
+Task rewards: market owns central `reward_rule`, `reward_budget`,
 `reward_budget_reservation` and user-shard `user_reward_claim`. Its launcher-local
 JDBC repository shares the routing datasource with MyBatis. Local transactions
 start only after selecting the intended database. The accepted claim transition
@@ -139,7 +140,7 @@ independent database permission or failure domains.
 
 ## Table Coverage
 
-`auth_user`, `raffle_activity`, `raffle_activity_account`, `raffle_activity_account_day`,
+`raffle_activity`, `raffle_activity_account`, `raffle_activity_account_day`,
 `raffle_activity_account_month`, `raffle_activity_count`,
 `raffle_activity_order`, `raffle_activity_sku`, `raffle_activity_stage`,
 `raffle_quota_decrement_ledger`, `user_raffle_order`,
@@ -152,21 +153,13 @@ independent database permission or failure domains.
 `user_task_event`, `user_reward_task_progress`,
 `activity_prize_pool`, `activity_pool_prize`, `activity_pool_ticket`, `activity_pool_audit`.
 
-## AL Couplings
+## 当前 Port 边界
 
-| AL | Historical coupling | Status |
-|----|---------------------|--------|
-| AL-1 | StrategyRepository -> IRaffleActivityDao | resolved through `IStrategyActivityMappingPort` |
-| AL-2 | StrategyRepository -> IRaffleActivityAccountDao | resolved via IStrategyActivityAccountPort; AL-2/AL-3 |
-| AL-3 | StrategyRepository -> IRaffleActivityAccountDayDao | resolved via IStrategyActivityAccountPort; AL-2/AL-3 |
-| AL-4 | ActivityRepository -> IUserCreditAccountDao | resolved through account/credit ports |
-| AL-5 | AwardRepository -> IUserRaffleOrderDao | resolved through award activity-order port |
-| AL-6 | AwardRepository -> IUserCreditAccountDao | AL-6 resolved via IAwardCreditWritePort |
-| AL-7 | DispatchCreditAwardTaskJob -> ICreditAwardTaskDao | resolved through credit award dispatch port |
-| AL-8 | BehaviorRebateRepository -> ITaskDao | decision complete; resolved via IRebateTaskOutboxPort |
-| AL-9 | CreditRepository -> ITaskDao | decision complete; resolved via ICreditTradeTaskOutboxPort |
-| AL-10 | AwardRepository -> ITaskDao | decision complete; resolved via IAwardDispatchTaskOutboxPort |
-| AL-11 | AwardRepository -> ICreditAwardTaskDao | AL-11 resolved via IAwardCreditWritePort |
+- StrategyRepository 通过 IStrategyActivityMappingPort／IStrategyActivityAccountPort 读取活动事实。
+- Activity 通过 account／credit Port，Award 通过活动订单／积分写 Port，credit award
+  dispatcher 通过派发 Port；领域模型不因共用 infrastructure 获得任意跨域 DAO 权限。
+- rebate／credit trade／award 的 producer Outbox Port 只追加原 task；
+  message-job 负责投递状态，不能将共享 Outbox 描述为严格 single-writer 隔离。
 
 ## Enforcement
 
@@ -184,8 +177,7 @@ file with the Owner and the exact exception. At minimum, check:
    chat `manual_pending`/`last_error` fields.
 
 This checklist is **not** a claim that the shared infrastructure scan is
-strictly owner-scoped. Physical single-source Mapper XML remains deferred
-(BM-017 subset).
+strictly owner-scoped. Physical single-source Mapper XML remains deferred.
 Decision notes are consolidated in `docs/MICROSERVICES.md` and
 `docs/LEARNING-FREEZE.md`.
 
@@ -194,7 +186,7 @@ Decision notes are consolidated in `docs/MICROSERVICES.md` and
 - Current index: `docs/MICROSERVICES.md`
 - Readiness boundary: `docs/LEARNING-FREEZE.md`
 
-## AI platform extension ownership (2026-10-03)
+## AI platform ownership
 
 Account owns `user_credit_account` (available/reserved P), `asset_reservation`, `account_key_window`, `user_game_account`, `game_credit_order`, `user_entitlement_batch`, `entitlement_asset_source` and `entitlement_grant_operation` (including the V18 grant timestamp) on user shards. Auth owns the central `auth_api_key` and registration facts. Chatbot owns user-shard `ai_invocation`, V18 `ai_request_gate`, provider attempts, stream chunks, settlement outbox, tool tasks/steps/outbox/owner and invocation resolution audit; central `ai_model`, immutable model versions/offers/acceptances and supplier capacity/reservations/physical identity are the chatbot supply owner. Canonical physical identity is unique; old identity reconciliation preserves its financial resource ID.
 
@@ -202,4 +194,16 @@ Market owns central attribution/campaign/code/invitation, contributions/themes/m
 
 Registered read exceptions: `ResourceFeedbackService` (market) reads the immutable chatbot invocation price/usage facts, account asset terminal state and central supplier confirmed cost to qualify the original feedback intent. `PlatformMetrics` (market) reads chatbot AI/tool terminal facts, account asset terminal states, auth registration facts and supplier reservations for SQL business reports. These readers cannot change balances, provider attempts or cost receipts. `ResourceProductPublicationService` (market) reads the current model binding and physical capacity under a central transaction; authorized resource approval can establish the shared physical identity/capacity without raising an existing physical ceiling. Reward and growth publication services stay within their existing central owner tables; the HTTP controller contains no SQL or transactions. Chatbot publishes its model/capacity/offer action to the shared central `platform_audit` as an explicit audit-write exception.
 
-Docker credit/asset/entitlement writes remain account RPC. New jobs execute only in message-job and invoke Owner maintenance RPC; reward consumers reuse the existing idempotent account grant contract. This is logical ownership, not new hard-enforced DAO scan isolation. See [code handoff](./ai-credit-platform-code-handoff.md) for exact migrations and feature gates.
+Docker credit/asset/entitlement writes remain account RPC. New jobs execute only in message-job and invoke Owner maintenance RPC; reward consumers reuse the existing idempotent account grant contract. This is logical ownership, not new hard-enforced DAO scan isolation. See [migration guide](./platform-migration.md) for exact migrations and feature gates.
+
+## Mapper 副本与本地适配器
+
+当前 86 个 mysql Mapper XML／31 个唯一文件名：market 29、message-job 30、
+account 26、chatbot 1，路径在各启动器 src/main/resources/mybatis/mapper/mysql。
+语句／正文漂移由 validate-mapper-ddl-gates 部分校验，没有 canonical generator。
+改变一个副本不会同步其他启动器，新增／修改时核对所有消费服务和 SqlSessionFactory。
+
+LocalAccount／LocalAward／LocalRebate／LocalStrategy adapters 与对应 local Ports
+多为当前进程内、测试或本地能力的在用组件。移除前核对 profile、Import／扫描、
+资源加载和实际调用，不能根据旧文件名或单次 rg 无结果判断可删。
+Doc 所有权不替代数据库权限，跨服务写例外仍需逐表登记。

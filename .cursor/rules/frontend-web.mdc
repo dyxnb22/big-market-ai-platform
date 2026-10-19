@@ -6,9 +6,9 @@ alwaysApply: false
 
 # Frontend (`big-market-web`)
 
-- Static HTML/CSS/JS only (no React). API base: gateway `http://127.0.0.1:8080/api/v1`.
+- Static HTML/CSS with JavaScript/TypeScript modules; Vite builds `dist/big-market-web`. API base: gateway `http://127.0.0.1:8080/api/v1`. Use Node 24 (`package.json` minimum `>=22.12.0`).
 - Dev: `./scripts/web-start.sh` → usually `http://127.0.0.1:5173`.
 - **Activity ID (BM-012):** use the staged activity from the API; do not force-fallback to `100301` when stage differs. Fix demo data in SQL if accounts lack quota for the active stage.
-- **Logout (BM-014):** call `POST /auth/logout` (revoke jti) before clearing localStorage.
-- JWT in localStorage is a learning tradeoff; do not add third-party CDN scripts without SRI if touching security.
+- **Logout (BM-014):** call `POST /auth/logout` (revoke jti) before `clearAuth()` removes the sessionStorage credentials and any legacy localStorage auth entry.
+- JWT lives in sessionStorage; localStorage holds local chat history. Markdown/sanitizer assets are vendored under `public/vendor`; retain sanitization and the plain-text fallback when changing message rendering.
 - Prefer asserting real API business codes in Playwright; UI visibility alone is not closed-loop proof.

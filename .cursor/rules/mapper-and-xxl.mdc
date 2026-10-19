@@ -20,6 +20,6 @@ alwaysApply: false
 ## XXL-Job
 
 - Executor `xxl.job.executor.appname` must match `xxl_job_group.app_name` in `docs/dev-ops/mysql/sql/xxl_job.sql`.
-- message-job uses `big-market-message-job`; SQL historically seeded `big-market-job` — keep them unified (BM-003).
-- New `@XxlJob("HandlerName")` → add `xxl_job_info` row with matching `executor_handler` and set `trigger_status=1` if required for demo.
+- message-job and the current SQL group both use `big-market-message-job` (BM-003 historical mismatch is resolved).
+- New `@XxlJob("HandlerName")` needs a matching seed and deliberate `trigger_status`. Reward, pool, platform recovery and DLQ replay seeds default to stopped; enable after gates and live registration checks. Full catalog: `docs/operations-checklist.md`, Tasks/XXL section.
 - Code has no substitute `@Scheduled` for these handlers; unseeded jobs never run.

@@ -16,7 +16,7 @@ the final topology.
 
 | File | When |
 | --- | --- |
-| `project-core.mdc` | Always — topology, docs, readiness |
+| `project-core.mdc` | Always — topology, current runtime/compiler distinction, docs and readiness |
 | `java-conventions.mdc` | `**/*.java` |
 | `money-path-safety.mdc` | Credit/award/rebate/quota/stock paths |
 | `service-boot-scan.mdc` | Service `*Application.java` / boot config |
@@ -32,4 +32,6 @@ the final topology.
 | `local-verify` | Choosing smoke/validate/tests after a change |
 | `docs-sync` | Updating docs after behavior changes |
 
-Personal/global Cursor skills live under `~/.cursor/skills-cursor/` and are unrelated to this repo.
+Current stack facts: [technology stack](../docs/technology-stack.md).
+Dated verification: [LEARNING-FREEZE](../docs/LEARNING-FREEZE.md).
+Personal/global skills are configured outside this repository; their install paths depend on the client.

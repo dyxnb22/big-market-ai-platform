@@ -1,39 +1,31 @@
-# 08 技术栈
+# 08 技术栈：各组件解决什么问题
 
-| 技术 | 证据 | 用途 |
+准确版本与兼容处理只在 [技术栈维护文档](../technology-stack.md) 更新；
+本课解释用途。工具准备见 [16](16-local-setup.md)，运行证据见
+[验证基线](../LEARNING-FREEZE.md)。
+
+| 组件 | 在项目里的作用 | 阅读入口 |
 | --- | --- | --- |
-| Java 17 | `pom.xml` (`java.version`) | 主语言（当前基线；历史为 Java 8） |
-| Spring Boot 3.5.16 | `pom.xml` | 服务运行时（当前基线；历史为 2.7.12） |
-| Spring Web MVC | service controllers | HTTP API |
-| Spring Cloud Gateway | `big-market-gateway/pom.xml` | API 网关 |
-| Resilience4j | gateway config | 熔断响应 |
-| Dubbo | provider 类与 `big-market-api` | RPC 契约 |
-| Nacos | 服务配置与 dev compose | 注册/配置中心 |
-| MyBatis | mapper XML 与 DAO 接口 | 持久化 |
-| MySQL | `docs/dev-ops/mysql/sql` | 业务存储 |
-| Redis/Redisson | Redis 配置与 `RedissonService` | 缓存、锁、计数器 |
-| RabbitMQ | listeners 与 Rabbit 配置 | 异步消息 |
-| XXL-Job | job 配置与 `@XxlJob` 处理器 | 定时补偿 |
-| Elasticsearch | ES mapper 与 dev compose | 运营查询模型 |
-| JWT | `AuthService` / jjwt 0.11.x | 用户/管理员鉴权 |
-| big-market-starter-web | `TraceIdFilter`、`CorsAutoConfiguration`（基于 `CorsSettings`）、`RedissonSingleServerSupport`、线程池优雅关闭 | 全链路 trace、统一 CORS、Redis 连接复用 |
-| `CorsSettings`（types） | 网关 `CorsConfig` 与 starter-web 共用来源解析 | 避免 CORS 规则漂移 |
-| big-market-starter-data | `ThreadPoolAutoConfiguration` | 各服务共用异步线程池配置 |
-| 网关限流 | `RateLimiterConfig`（内存令牌桶） | IP+路径前缀限流 |
-| Micrometer Prometheus | actuator 配置（`show-details: when_authorized`） | 指标 |
-| Grafana | `docs/dev-ops/grafana` | 仪表盘学习环境 |
-| Docker Compose | `docker-compose.yml` | 本地运行时 |
-| HTML/CSS/JS | `big-market-web/` | 用户端与管理端前端（原生，非 React） |
-| DOMPurify | `big-market-web/index.html` + `app.js` | Chatbot 消息 HTML 净化（CDN 不可用时回退纯文本） |
-| localStorage | `big-market-web/app.js` | 仅保存本地聊天历史；抽奖记录与积分流水通过服务端接口查询 |
-| Playwright | `tests/e2e` | 前端/API 流程测试 |
+| Java／Spring Boot | 服务运行、依赖／自动配置、MVC 与测试模块 | 根 pom、启动器、starter-web |
+| Spring Cloud Gateway／Resilience4j | HTTP 路由、入口保护、fallback | gateway config／filters |
+| Dubbo／Nacos | Owner RPC、注册与配置；不代替业务幂等 | api、starter-dubbo、平台配置 |
+| MyBatis／MySQL／DB router | 条件更新、唯一键、用户分片和本地事务 | DAO／Mapper、HashDBRouterStrategy |
+| Redis／Redisson | 缓存、吊销、快锁、库存和共享限流 | RedissonService、stock、rate-limiter |
+| RabbitMQ／XXL | 至少一次消息、持久 Outbox、定时恢复与审核重放 | trigger listener／job；只在 message-job 激活 |
+| Spring Security／Nimbus | JWT 解码、HTTP 入口与当前身份政策 | JwtTokenUtils、HttpSecurityAutoConfiguration |
+| Jackson | 公共 JSON／codec 与 HTTP converter，当前保留双栈边界 | JsonUtils、Jackson2ObjectMapperAutoConfiguration |
+| Micrometer／OpenTelemetry／Jaeger | HTTP／RPC spans 与传播；不是业务流水 | Boot tracing 与 Dubbo observation filters |
+| Prometheus／Grafana | 指标、backlog、异常趋势与仪表盘 | dev-ops provisioning 与 BusinessMetricsPublisher |
+| Flyway | 三业务库版本／校验和与显式迁移 | migration-runner、platform-migrate.sh |
+| HTML/CSS＋JS/TS／Vite | 原生多页面和静态产物；尚未采用 SPA 框架 | web、vite.config.ts、npm scripts |
+| DOMPurify／marked | 自托管 Markdown 渲染与 HTML 净化 | web/public/vendor，失败回退纯文本 |
+| sessionStorage／localStorage | JWT 与本地聊天历史分别保存 | api-client.js、console-shared.ts |
+| JUnit／Playwright／Vitest | JVM 单元／Context、浏览器、前端单元测试 | src/test、tests/e2e、npm scripts |
 
-## MQ 与 XXL-Job 重点阅读
+源码模块与实际进程归属见 [04](04-module-or-service-boundaries.md)，
+跳转见 [09](09-code-map.md)，XXL 完整目录见
+[运维](../operations-checklist.md#任务与xxl)。
 
-源码在 `big-market-trigger`，**Bean 仅在 message-job-service 激活**。完整跳转表见 [09-code-map.md](09-code-map.md)「Tasks, Outbox, And Operations」；运维检查见 [`../operations-checklist.md`](../operations-checklist.md)；handler 目录见 [`../xxl-job-handlers.md`](../xxl-job-handlers.md)。
-
-核心入口：`SendAwardConsumer`、`SendMessageTaskJob`、`DispatchCreditAwardTaskJob`、`XxlJobConfig`。
-
-## 未作为核心机制使用的技术
-
-代码库未实现 service mesh、Kafka、OAuth2 授权服务器或 Seata/TCC 分布式事务框架。Hystrix 为旧依赖残留，活跃网关熔断使用 Resilience4j。前端未使用 React/Vue 等 SPA 框架；`big-market-web` 为桌面/Web 优先的静态页面，无独立移动端导航。
+理解边界：Redis 锁不证明账务成功；MQ ACK 不证明到账；
+trace 不代替原业务凭据；SQL 共用宿主机不构成独立故障域。
+当前没有 OAuth2 授权服务器、Seata 或 service mesh。

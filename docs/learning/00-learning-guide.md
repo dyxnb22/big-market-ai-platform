@@ -4,9 +4,9 @@
 
 ## 先分清证据边界
 
-- **已验证：** 冻结基线实际运行过的构建、acceptance 和 E2E。
+- **已验证：** 对应日期／产物实际执行过的构建、acceptance 或 E2E；历史结果不自动覆盖当前版本。
 - **代码能力：** 当前代码实现了某个 Job、状态或保护机制。
-- **未验证：** fresh 空卷、完整 secure overlay、生产 HA/容量等尚无对应证据的能力。
+- **未验证：** 当前升级后尚未重跑的完整 acceptance、fresh／secure／浏览器，以及生产 HA／容量；10 月 4 日扩展验收另有对应历史证据。
 
 最新结论以 [`LEARNING-FREEZE`](../LEARNING-FREEZE.md) 为准。
 
@@ -22,7 +22,7 @@
 | 5. 数据与事务 | 配置、分片数据和 Outbox 存在哪里？ | [15](15-data-model.md)、[`data-and-outbox`](../data-and-outbox.md) | 沿 `award_order_id` 找中奖记录、发奖任务和积分流水；整理业务键目录 |
 | 6. 一致性 | 系统如何把重复调用收敛为一次业务效果？ | [06](06-high-concurrency-scenarios.md)、[07](07-failure-degradation-and-resilience.md) | 为积分奖或 Chat 扣退画状态机；标出 SUCCESS/REJECTED/UNKNOWN 和人工态 |
 | 7. 排障 | 抽中后积分没到账，应从哪里开始查？ | [10](10-troubleshooting.md)、[`operations-checklist`](../operations-checklist.md) | 按业务键写排障顺序；区分 task、award、credit task 与账户流水的证明范围 |
-| 8. 扩展链路 | 签到、兑换、Chat、配置、ES 如何复用主设计？ | [02](02-business-flows-and-diagrams.md)、可选 [17](17-canal-es-sync.md) | 用“入口→鉴权→编排→存储→补偿→结果”模板完成一条支线 |
+| 8. 扩展链路 | 签到、兑换、Chat、配置如何复用主设计？ | [02](02-business-flows-and-diagrams.md)、[当前平台机制](../ai-credit-platform.md) | 用“入口→鉴权→编排→存储→补偿→结果”模板完成一条当前支线 |
 | 9. 设计取舍 | 为什么采用 Dubbo、Outbox、Redis 库存和分库分表？ | [11](11-key-design-decisions.md)、[13](13-ddd-and-design-patterns.md) | 每项写清选择、收益、代价和边界 |
 | 10. 项目表达 | 如何准确讲项目而不夸大？ | [18](18-resume-project-deep-dive.md)、[14](14-interview-qa.md)、[19](19-resume-code-walkthrough-and-interview.md) | 完成 30 秒、2 分钟和一条 5 分钟深挖；明确未验证范围 |
 

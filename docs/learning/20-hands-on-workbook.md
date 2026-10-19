@@ -159,7 +159,7 @@ mvn -pl big-market-market-service -am test \
 open http://127.0.0.1:5173/login.html
 ```
 
-完成登录、签到、兑换、抽奖、打开用户中心、发送一次 Chat 消息，随后在浏览器 Network 面板中找到：
+完成登录、签到、兑换、抽奖，进入活动与奖励／钱包与流水工作区，发送一次 Chat 消息，随后在浏览器 Network 面板中找到：
 
 - `query_stage_activity_id`
 - `public/display`

@@ -14,7 +14,7 @@ JWT 鉴权在 auth 服务实现。
 - `big-market-auth-service/src/main/java/com/dyx/market/auth/user/AuthUserSeedRunner.java`
 - `big-market-auth-service/src/main/java/com/dyx/market/auth/config/AuthExceptionHandler.java`
 - `big-market-domain/src/main/java/com/dyx/market/domain/auth/service/AuthService.java`
-- `big-market-domain/src/main/java/com/dyx/market/domain/auth/service/AbstractAuthService.java`（jjwt 0.11.x 签发/解析）
+- `big-market-domain/src/main/java/com/dyx/market/domain/auth/service/AbstractAuthService.java`（Spring Security Nimbus 签发／解析）
 - `big-market-domain/src/main/java/com/dyx/market/domain/auth/service/ITokenRevocationService.java`
 - `big-market-domain/src/main/java/com/dyx/market/domain/auth/config/TokenRevocationConfig.java`
 - `big-market-domain/src/main/java/com/dyx/market/domain/auth/util/JwtTokenUtils.java`
@@ -33,7 +33,7 @@ Redis 模式安全规则：
 - **注销失败可见**：`RedisTokenRevocationService.revoke()` 在 Redis 写入失败时抛错；`AuthAccessController.logout` 返回错误而非假成功。
 - **校验 fail-closed**：`RedisTokenRevocationService.isRevoked()` 在 Redis 读取失败时返回 `true`，故障期间 token 无法绕过黑名单。
 
-`JwtTokenUtils` 规范化 `Authorization` 头，接受裸 JWT 或 `Bearer <jwt>`。
+`JwtTokenUtils` 规范化 `Authorization` 头，接受裸 JWT 或 `Bearer <jwt>`，并提供共用 decoder。新签发为 HS256；解码只额外接受本密钥升级前实际使用的 HS384／HS512 算法。时间校验容差为 0，吊销 Redis TTL 按毫秒保留到原 expiry，过期后不会因默认宽限窗口恢复可用。前端 JWT 保存在 sessionStorage。
 
 ## 用户授权
 
@@ -68,7 +68,7 @@ chatbot/message-job 补偿链路调用。
 - `big-market-admin-service/.../AdminAuthInterceptor.java`
 - `big-market-admin-service/.../WebMvcConfig.java` — 仅拦截 `/api/*/admin/**`（CORS 同上由 starter-web 提供）
 - `big-market-admin-service/.../AdminExceptionHandler.java` — 统一 HTTP 异常响应
-- 校验 JWT，`openId` 须在 `app.admin.user-ids` 白名单内
+- `AdminAuthInterceptor` 委托 `AdminAccessService.hasPlatformAdminAccess()`：接受独立 `X-Admin-Token` 运营身份，或经 auth 当前会话查询确认的 ADMIN JWT；旧 `app.admin.user-ids`／用户名白名单不赋予 JWT 管理权限
 
 ### 2. 运营接口（market-service）
 
@@ -122,4 +122,4 @@ flowchart TD
 
 ## 学习说明
 
-`app.auth.seed-users` 只用于本地/验收账号种子，不承担登录时的凭证校验。`auth_user` 逻辑归 Auth 所有；Account 服务的积分和额度账户不是登录身份表。扩展分支提供默认关闭的注册、登录名、持久角色和版本化会话；注册只授予 USER。找回密码、MFA 或外部 OIDC 仍未提供。对应状态见 [整合记录](../ai-credit-platform-integration-status.md)。
+`app.auth.seed-users` 只用于本地/验收账号种子，不承担登录时的凭证校验。`auth_user` 逻辑归 Auth 所有；Account 服务的积分和额度账户不是登录身份表。扩展分支提供默认关闭的注册、登录名、持久角色和版本化会话；注册只授予 USER。找回密码、MFA 或外部 OIDC 仍未提供。当前业务与验证范围见 [平台机制](../ai-credit-platform.md) 和 [验证基线](../LEARNING-FREEZE.md)。

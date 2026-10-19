@@ -9,7 +9,8 @@
 3. 用 [20-hands-on-workbook.md](20-hands-on-workbook.md) 完成练习并记录结果。
 4. 找代码用 [09-code-map.md](09-code-map.md)，排查运行问题用 [10-troubleshooting.md](10-troubleshooting.md)。
 
-章节编号按主题编排，不代表阅读顺序。
+章节按主题编排；已移除 ES 的第 17 课一并删除，其余编号保留以便旧学习笔记继续使用。
+工具版本统一见 [技术栈](../technology-stack.md)，启动／练习从第 16／20 课开始。
 
 ## 学习路线
 

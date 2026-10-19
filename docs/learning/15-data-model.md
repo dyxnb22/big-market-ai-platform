@@ -1,6 +1,6 @@
 # 15 数据模型与表结构
 
-本文覆盖 Big Market 所有关键表的结构、字段含义、分库分表规则和核心状态机。SQL 源文件在 `docs/dev-ops/mysql/sql/`。
+本文主要解释原抽奖／积分主线的表、分片和状态机，并补充扩展入口。原初始化 SQL 在 `docs/dev-ops/mysql/sql/`；平台 V1–V18 在 `docs/sql/flyway/`。旧基础 DDL 不是执行完全部迁移后的完整结构，读代码时同时核对后续 ALTER 与实际库版本。
 
 ---
 
@@ -18,7 +18,7 @@ int hash  = userId.hashCode() & Integer.MAX_VALUE;
 int dbIdx = hash % 2 + 1;          // 1 → big_market_01，2 → big_market_02
 int tbIdx = (hash / 2) % 4;        // 0~3 → _000 ~ _003
 ```
-同一 userId 永远路由到同一库同一表，同库内可用本地事务，无需分布式事务。
+同一 userId 在当前路由配置下落到同一库／表。在同服务、同数据源且先选库后开启事务时，可用本地事务提交相关写入；即使共享物理 MySQL，market 与 account 的 RPC 也不是同一事务。
 
 ---
 
@@ -26,8 +26,8 @@ int tbIdx = (hash / 2) % 4;        // 0~3 → _000 ~ _003
 
 ### 1.0 auth_user（Auth 登录凭证）
 
-- Owner：`auth-service`。该表保存 `user_id`、Argon2id `password_hash`、账号状态与时间戳；Market/Admin 不读取密码哈希。
-- 本地/验收种子由 Auth 启动时哈希后写入；登录校验读取数据库。演示账号不是注册用户体系。
+- Owner：`auth-service`。当前表包含不可变 `user_id`、独立 `login_name`、Argon2id `password_hash`、状态、`token_version` 与角色初始化事实；角色在 `auth_user_role`，权限变更由 `auth_identity_lock` 串行保护最后管理员。
+- 本地／验收种子仅初始化缺失账号或未初始化角色，不覆盖已修改密码／停用状态；登录读取数据库。注册已实现但默认关闭，开启后只授予 USER。Market／Admin 不读取密码哈希，通过 auth 当前会话合同核对版本与角色。
 
 ### 1.1 raffle_activity（活动表）
 
@@ -155,16 +155,17 @@ rule_tree_node_line（边）
 ```
 award
 ├── award_id     int     奖品内部 ID
-├── award_key    varchar 发奖标识（user_credit_random / openai_use_count / openai_model）
+├── award_key    varchar 发奖策略键（当前实现见下表；旧 seed 仍含未支持类型）
 ├── award_config varchar 发奖参数（如积分范围 "1,100"，OpenAI 次数 "5"）
 └── award_desc   varchar 描述
 ```
 
 `award_key` 决定发奖策略，`award_config` 是参数：
-- `user_credit_random`：随机积分，范围由 config 指定
-- `openai_use_count`：增加 OpenAI 使用次数，次数由 config 指定
-- `openai_model`：解锁 OpenAI 模型，模型名由 config 指定
-- `user_credit_blacklist`：黑名单兜底积分
+- `user_credit_random`：积分奖；范围由 config 指定，默认学习奖品 101 为 `5,5`，经本地 outbox 派发到 account。
+- `openai_use_count`：外部平台调额 Adapter，次数由 config 指定；需要真实外部配置，并非默认本地闭环。HTTP 自动重试关闭，非 2xx 失败；远端接口没有业务幂等键，不能声明跨消息重投恰好一次。
+- `budget_credit`：扩展有限奖池使用的预算奖励，沿 pool／reward grant 的账户操作凭据确认，不创建第二条 legacy 积分 outbox。
+- `openai_model`：仅残留在旧初始化数据，没有发奖实现；`AwardService` 明确拒绝，不能声称已支持模型解锁。
+- `user_credit_blacklist`：旧 seed 标识，当前没有对应发奖 Bean；有限奖池兜底必须选同池内的有限奖品，不依赖该旧类型。
 
 ---
 
@@ -363,10 +364,11 @@ user_credit_account
 ├── user_id          varchar  用户 ID（唯一索引）
 ├── total_amount     decimal  历史总积分
 ├── available_amount decimal  当前可用积分
+├── reserved_amount  decimal  扩展迁移后新增的预留 P
 └── account_status   varchar  open / close（冻结）
 ```
 
-扣减 SQL（防超扣）：
+原积分扣减 SQL 的条件示意（实际参数名与完整事务以 Mapper／account Owner 为准）：
 ```sql
 UPDATE user_credit_account
 SET available_amount = available_amount + #{adjustAmount}
@@ -428,9 +430,16 @@ strategy_award.rule_models ──tree_id──→ rule_tree
 |----|------|--------|------|
 | `raffle_activity` | `state` | create / open / close / restart | 活动生命周期 |
 | `raffle_activity_stage` | `state` | create / active / expire | 展台上架状态 |
-| `user_raffle_order` | `order_state` | create / used / cancel | 抽奖单使用状态 |
-| `user_award_record` | `award_state` | create / completed | 发奖完成态（库值；勿等同账户入账） |
+| `user_raffle_order` | `order_state` | create / used / cancel / failed | 抽奖单使用与失败状态 |
+| `user_award_record` | `award_state` | create / completed / fail | 发奖处理态（completed 为持久接管；勿等同账户入账） |
 | `task` | `state` | create / completed / fail / manual_pending | MQ Outbox 与有界重试状态 |
 | `credit_award_task` | `state` | pending / dispatched / failed | 积分二级 Outbox |
 | `user_credit_account` | `account_status` | open / close | 积分账户冻结 |
+
+## 五、AI 平台扩展结构
+
+- P／G、资产预留、Key 窗口与权益操作由 account 拥有；相关金额在 V4 等迁移后采用 `DECIMAL(20,6)`，不能只按旧基础 SQL 的 `(10,2)` 判断当前精度。
+- `chat_invocation` 记录原 Chat 调用；`ai_invocation`／供应商尝试／结算与工具任务属于新共享 AI 命名空间，二者不能当成同一套账单。
+- 奖励／签到快照／预算／领取／任务进度／有限奖池，以及资源／贡献／游戏／增长表按 Owner 和原操作凭据履约。
+- 完整表归属见 [DAO ownership](../microservices-dao-ownership.md)，迁移文件／开关见 [迁移指南](../platform-migration.md)，终态和幂等键见 [data-and-outbox](../data-and-outbox.md)。
 | `user_credit_order` | `trade_type` | forward / reverse | 积分增加/扣减 |

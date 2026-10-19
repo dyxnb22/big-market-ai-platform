@@ -2,14 +2,16 @@
 
 ## big-market-web 页面
 
-用户端与管理端为原生 HTML/CSS/JS（非 React），桌面/Web 布局，无独立移动端导航。
+用户端与管理端为原生 HTML/CSS＋JS/TS 多页面，使用 Vite 构建静态产物；尚未采用 React／Vue。
 
 | 页面 | 文件 | 说明 |
 | --- | --- | --- |
-| 用户主应用 | `big-market-web/index.html` + `app.js` | 登录后抽奖、Chatbot、用户中心；活动 ID 由 `query_stage_activity_id` 解析 |
+| 用户工作台 | `big-market-web/index.html` + `app.js` + `src/console-*.ts` | 概览、AI 对话、活动与奖励、钱包、账单、设置；活动 ID 从服务端解析 |
 | 登录 | `big-market-web/login.html` + `login.js` + `login-common.js` | 调用 `/api/v1/auth/login` |
 | 管理端 | `big-market-web/admin.html` + `admin.js` | 平台配置、活动文案、Chatbot 开关 |
 | 管理登录 | `big-market-web/admin-login.html` + `admin-login.js` + `login-common.js` | 管理员入口 |
+| 注册 | `big-market-web/register.html` + `src/register.ts` | 由服务端注册开关控制，默认关闭 |
+| 平台扩展／运营 | `big-market-web/platform.html` / `platform-admin.html` + `src/platform*.ts` | 共享 AI／Key、游戏、资源与社区；业务 storage／admissions 按开关启用 |
 
 前端在解析 `activityId` 后调用公开展示配置 API，并根据 `chatbotEnabled` 控制 Chatbot 入口。
 
@@ -201,7 +203,8 @@ flowchart TD
     C --> D["创建 SKU 订单/扣库存"]
     D --> E["创建积分扣减订单"]
     E -->|成功| F["同步完成额度发货 updateOrder"]
-    E -->|失败且非重复| G["restoreActivitySkuStock"]
+    E -->|明确 REJECTED| G["幂等 restoreActivitySkuStock"]
+    E -->|UNKNOWN| J["保留 wait_pay 与原库存预占\n沿原号查询／对账"]
     F --> H["返回兑换成功"]
     G --> I["返回业务错误"]
 ```
@@ -264,7 +267,7 @@ sequenceDiagram
 
 ## ERP / Admin 配置流
 
-- ERP/armory：由 **market-service** 的 `OperationalAuthInterceptor` 拦截；支持独立 `X-Admin-Token` 运营身份，或通过 auth 当前版本／状态查询的 ADMIN／OPERATOR JWT；旧用户名白名单不赋予权限。Controller 内通过 `AdminAccessService` 复用同一套校验（含 Dubbo 无 HTTP 拦截时的兜底）。运行时开关由 Admin 发布到 Nacos，不经过 Market HTTP。
+- ERP/armory：由 **market-service** 的 `OperationalAuthInterceptor` 调用 `AdminAccessService`，支持独立 `X-Admin-Token`，或 auth 当前版本／状态确认的 ADMIN／OPERATOR JWT；旧白名单不赋予权限。Controller 执行业务，不重复鉴权；Dubbo 入口由 `DubboRpcAuthSupport` 显式校验后委托业务。运行时开关由 Admin 发布到 Nacos。
 - Admin Config：`AdminAuthInterceptor` 仅在 **admin-service** 拦截 `/api/*/admin/**`；`AdminConfigController` 读写 `PlatformConfigService`（`public/display` 除外）。
 
 ```mermaid

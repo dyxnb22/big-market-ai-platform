@@ -1,5 +1,24 @@
 # Data And Outbox
 
+维护业务键、持久状态、事务与恢复语义；当前能力见 [平台机制](./ai-credit-platform.md)，
+执行与重放见 [运维](./operations-checklist.md)，实际证据见 [验证基线](./LEARNING-FREEZE.md)。
+
+## 维护约束
+
+1. 保留原 out_business_no、award_order_id、message_id、requestId 和 quota ledger 键。
+   同号异内容冲突，INDEX_DUP 只有在原凭据／内容匹配时才代表已处理。
+2. 重投可能发生时先保存幂等意图／预占，再 Redis DECR／远程扣费。
+   SUCCESS、REJECTED 与 UNKNOWN 分开；NOT_FOUND 不能封闭迟到命令。
+3. legacy award completed 表示持久接管；确认到账核对 dispatched outbox 和原账户流水。
+   新奖励以 account operation 终态为准，不以 MQ ACK 或预算到期释放未知 hold。
+4. chat／credit-award／stock-confirm 选用户分片后开始本地事务；remote-write pending
+   位于中央 big_market。共享 MySQL 不令跨 JVM 操作原子化。
+5. 责任链接管的有限奖品仍经过库存预占；flush 在 DB 成功后 ACK，失败保留／重排。
+   不靠 Redis 快锁替代唯一键／状态，不自动批准 DLQ。
+6. 回滚或钱路径变更前核对 DDL、Owner、重复／超时／迟到／原来源恢复；改 Outbox
+   归属先停派发任务，恢复后按原账户／额度／库存／task 事实确认。
+
+
 ## Credit
 
 Credit data is represented by `user_credit_account` and `user_credit_order`.
@@ -37,7 +56,7 @@ from an already-invalid token. Existing message-job reconciliation continues tha
 same deduction/refund session. Invalid nonblank tokens cannot become anonymous
 free asks or replay a prior result; bill/result reads also require current identity.
 
-Expansion branch (2026-10-03): logged-in chat adds a `chat_invocation` record on the
+Logged-in chat persists a `chat_invocation` record on the
 same user shard before debit or provider execution. `(user_id, request_id)` and a
 request-content hash prevent replay with different input; a SQL CAS, rather than
 the Redis processing TTL, grants execution ownership. The accepted provider/model
@@ -84,7 +103,7 @@ be spent on model calls. The shared `RewardGrantCommands` fingerprint uses the v
 sequence, UTF-8 length prefixes, explicit null and normalized decimal strings;
 market independently matches that fingerprint and every source/amount/owner field.
 
-## Expansion task rewards
+## Task rewards
 
 The first typed task matcher is `first_draw@1`: global, lifetime, target one,
 including verified historical draws. When `REWARD_TASK_EVENTS_ENABLED` is enabled,
@@ -143,12 +162,9 @@ by the existing DLQ mechanism with a stable operation business ID.
 `z-reward-claims.sql` provides fresh/reuse DDL, initial 30 P task / 3000 P budget,
 and two paused recovery-handler seeds resolved by executor app name
 `big-market-message-job`. Activation and runtime registration checks are described
-in [expansion rollout](./ai-credit-platform-rollout.md). Both storage enablement
+in [migration guide](./platform-migration.md). Both storage enablement
 and new admissions default off. Once storage is enabled, pausing admissions keeps
-reads, confirmations and accepted-intent recovery available. At initial delivery only clean verification and offline Context tests had run.
-The later E0–E1 isolated MySQL/RPC/MQ and process-exit evidence is recorded in
-implementation-plan section 12; the final V18 batch is tracked separately in
-the integration status. Those results do not prove every untested failure boundary.
+reads, confirmations and accepted-intent recovery available. Actual execution scope is recorded only in LEARNING-FREEZE.
 
 Random calendar sign uses the same claim/operation/budget mechanism behind the
 original calendar-sign API, selected by a launcher-owned optional extension Port.
@@ -167,7 +183,7 @@ cannot create a new operation for a rejected past day. On the configured cutover
 day, historical checks include both old JVM and Shanghai site dates. UTC timestamp
 migration remains future work; current database times use the existing +08:00 setup.
 
-## Expansion finite activity pools
+## Finite activity pools
 
 market owns immutable `activity_prize_pool`, `activity_pool_prize`, durable
 `activity_pool_ticket` and operator `activity_pool_audit` in the central database.
@@ -185,7 +201,10 @@ before quota effects. Operator audit is in the same transaction as each mutation
 PREPARED transitions once to CREATING. A verified original user order with no
 quota-rollback intent permits ADMITTED. CREATING with an unknown quota result or
 missing user order never issues another debit; it remains pending for probing or
-manual review. There is no new quota query/cancel receipt contract yet. SNAPSHOT
+manual review. The existing `rollbackQuota` now persists a tombstone even when
+decrement has not arrived, preventing late consumption of the original key.
+There is still no complete typed quota operation query/cancel receipt API;
+an unknown CREATING result cannot be treated as rejected. SNAPSHOT
 stores the prize, original stock reservation, random integer amount and upper
 bound once. Lost award-save replies require reading the original award fact;
 unavailable reads do not refund quota or release stock.
@@ -216,11 +235,7 @@ closure. Close releases only the pool's remaining held budget once; old SKU
 exchange orders and unused quota retain their existing reconciliation lifecycle.
 `ActivityPoolReconcileJob` runs in message-job, at most 20 due tickets and eight
 automatic attempts, and defaults paused. Feature storage/admissions default off.
-The 2026-10-03 isolated MySQL/Redis/RPC/MQ checks passed actual publication,
-concurrent limits, paused-order recovery, duplicate delivery, stock projection
-after executor restart, and terminal closure. Exact evidence and remaining
-unverified crash boundaries are recorded in the implementation plan; the H2
-lost-award-save-response test alone does not prove that runtime boundary.
+Registration or an H2 contract test alone does not prove the runtime crash boundary.
 
 New auto-generated chat request IDs are 19-character URL-safe encodings of 14
 secure random bytes, so the old refund business key fits VARCHAR(64) with a
@@ -270,6 +285,13 @@ Code paths:
 - `big-market-trigger/src/main/java/com/dyx/market/trigger/listener/SendAwardConsumer.java` (runtime: message-job)
 - `big-market-message-job-service/.../config/DispatchCreditAwardTaskJob.java`
 - `big-market-message-job-service/.../WriteAdapterLocalConfig.java` (local award dispatch)
+
+The optional `openai_use_count` award uses an external RestClient with a dedicated
+pool, 10-second connect/read timeouts, no automatic retries or redirects, and
+strict non-2xx failure handling. That remote endpoint has no business idempotency
+key, so a local transport fix does not prove exactly-once effects across MQ
+redelivery. Default award 101 is local credit; `openai_model` and the old
+`user_credit_blacklist` seed have no current fulfillment Bean.
 
 ## Rebate
 
@@ -361,7 +383,7 @@ Continuation failures must not mark `done`.
 
 ## MQ DLQ topology
 
-`RabbitMQDlqConfig` declares DLX `dlx` and four durable DLQ queues (routing key = original queue name):
+`RabbitMQDlqConfig` declares DLX `dlx` and six durable DLQ queues (routing key = original queue name):
 
 | Original queue | DLQ queue |
 | --- | --- |
@@ -369,6 +391,8 @@ Continuation failures must not mark `done`.
 | `credit_adjust_success` | `credit_adjust_success.dlq` |
 | `send_rebate` | `send_rebate.dlq` |
 | `send_award` | `send_award.dlq` |
+| `reward_grant` | `reward_grant.dlq` |
+| `task_progress` | `task_progress.dlq` |
 
 Persistence table: `mq_dead_letter` (`docs/sql/mq-dead-letter.sql`). Auto-replay selects `state='reviewed'` only.
 If persistence fails, the consumer applies bounded delay before requeueing to
@@ -408,7 +432,7 @@ For local learning, explain each write path from controller/listener to
 repository and then run `./scripts/acceptance.sh --reuse`. A health endpoint or
 static validator alone is not outbox proof.
 
-## AI platform accepted intents (2026-10-03)
+## AI platform accepted intents
 
 New account reservations preserve the original user/operation/business hash, P/G source, Key window and entitlement batch. A durable cancel tombstone blocks a delayed reserve/activation; ACTIVE is never released merely by a timer. Chatbot stores request and immutable price/supply snapshots before holding assets and physical cost/slots. Its single provider-attempt CAS precedes the only network call, and result/usage precede the settlement outbox. Stream readers do not own charging, cancellation or supplier retries.
 
@@ -418,4 +442,4 @@ Market game/contribution/code/invitation/feedback owners preserve original rewar
 
 Feedback holds also snapshot physical-resource and contributor cumulative/daily ceilings. Both policy rows are locked before an intent; existing HELD ceilings and CLAIMED amounts count toward the caps, including old intents. Day exposure uses the original accepted_at, so a late confirmation or cancellation cannot free a newer day. Tool aggregation is persisted in MEDIUMTEXT before final account settlement; final recovery only advances the original parent receipt and owner state. Account grant time is recorded with the entitlement operation and replayed unchanged through RPC, independent of the earlier exchange intent time.
 
-Known finance continuations use `workflow_recovery` for eight attempts with backoff and manual audit. Real unknown usage/results require evidence or the snapshotted 24-hour platform dispute policy. A waiver returns the original user hold but retains unknown supplier cost exposure; it does not create a zero-cost confirmed attempt. The current working-tree verification and external-provider limits are recorded in [implementation plan](./ai-credit-platform-implementation-plan.md); the earlier code handoff is provenance, not a test result.
+Known finance continuations use `workflow_recovery` for eight attempts with backoff and manual audit. Real unknown usage/results require evidence or the snapshotted 24-hour platform dispute policy. A waiver returns the original user hold but retains unknown supplier cost exposure; it does not create a zero-cost confirmed attempt. Current execution scope and external-provider limits are recorded in [LEARNING-FREEZE](./LEARNING-FREEZE.md); replay actions are in the [operations guide](./operations-checklist.md#人工核实与重放).
