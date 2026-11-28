@@ -7,6 +7,11 @@ JWT 鉴权在 auth 服务实现。
 代码路径：
 
 - `big-market-auth-service/src/main/java/com/dyx/market/auth/AuthAccessController.java`
+- `big-market-auth-service/src/main/java/com/dyx/market/auth/login/LoginApplicationService.java`
+- `big-market-auth-service/src/main/java/com/dyx/market/auth/login/PasswordEncoderConfiguration.java`
+- `big-market-auth-service/src/main/java/com/dyx/market/auth/user/AuthUserRepository.java`
+- `big-market-auth-service/src/main/java/com/dyx/market/auth/user/JdbcAuthUserRepository.java`
+- `big-market-auth-service/src/main/java/com/dyx/market/auth/user/AuthUserSeedRunner.java`
 - `big-market-auth-service/src/main/java/com/dyx/market/auth/config/AuthExceptionHandler.java`
 - `big-market-domain/src/main/java/com/dyx/market/domain/auth/service/AuthService.java`
 - `big-market-domain/src/main/java/com/dyx/market/domain/auth/service/AbstractAuthService.java`（jjwt 0.11.x 签发/解析）
@@ -15,7 +20,7 @@ JWT 鉴权在 auth 服务实现。
 - `big-market-domain/src/main/java/com/dyx/market/domain/auth/util/JwtTokenUtils.java`
 - `big-market-domain/src/main/java/com/dyx/market/domain/auth/service/DefaultCredentialGuard.java`
 
-`AuthAccessController.login` 校验 `app.auth.dev-users` 中的学习账号，调用 `AuthService.createToken`，返回含 `openId`、`jti`、`iat`、`exp`、`subject` 的 JWT。`verify` 校验 token 有效性。`logout` 提取 `jti` 并写入共享 `ITokenRevocationService`：
+`AuthAccessController.login` 把凭证交给 `LoginApplicationService`，后者从 `big_market.auth_user` 查询账号状态并通过 Argon2id `PasswordEncoder` 校验哈希，成功后调用 `AuthService.createToken`。本地和验收环境可用 `app.auth.seed-users` 初始化演示账号；启动种子器会将明文配置值哈希后 upsert，登录本身始终查数据库。响应仍返回 `userId`、JWT 和有效期。`verify` 校验 token 有效性。`logout` 提取 `jti` 并写入共享 `ITokenRevocationService`：
 
 | 模式 | 场景 | 行为 |
 | --- | --- | --- |
@@ -46,8 +51,13 @@ Redis 模式安全规则：
 - `/api/v1/raffle/activity/query_user_activity_account_by_token`
 - `/api/v1/raffle/activity/query_user_credit_account_by_token`
 - `/api/v1/raffle/activity/credit_pay_exchange_sku_by_token`
-- `/api/v1/raffle/activity/chat_credit_deduct_by_token` / `chat_credit_refund_by_token`
+- `/api/v1/raffle/activity/chat_credit_deduct_by_token`
 - `/api/v1/raffle/strategy/query_raffle_award_list_by_token`
+
+Chat 退款不属于普通用户 API。`/api/v1/internal/raffle/activity/chat_credit_refund_by_token`
+与 `chat_credit_mark_refund_pending_by_token` 由 `InternalChatServiceAuthInterceptor`
+校验 `X-Chat-Internal-Token`，Controller 再从用户 JWT 解析扣费归属；它们只供
+chatbot/message-job 补偿链路调用。
 
 ## 管理员授权
 
@@ -112,4 +122,4 @@ flowchart TD
 
 ## 学习说明
 
-`app.auth.dev-users` 是本地学习用凭证源。`DefaultCredentialGuard` 在非开发 profile 下阻止不安全默认凭证。真实生产身份体系超出本作品集范围。
+`app.auth.seed-users` 只用于本地/验收账号种子，不承担登录时的凭证校验。`auth_user` 逻辑归 Auth 所有；Account 服务的积分和额度账户不是登录身份表。本项目仍没有注册、找回密码、MFA 或外部 OIDC 身份提供商流程。

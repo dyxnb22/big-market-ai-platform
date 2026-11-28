@@ -14,7 +14,7 @@
 
 services:
 
-  # ─────────────────── 轻量服务（不依赖数据库/Redis） ──────────────────
+  # ─────────────────── 认证服务（账号表 + Redis Token 吊销） ────────────
 
   big-market-auth-service:
     build:
@@ -31,7 +31,11 @@ services:
       - SERVER_PORT=8081
       - SPRING_PROFILES_ACTIVE=docker
       - JWT_SECRET=${JWT_SECRET:-change-me-in-docker-dev-only}
-      - APP_AUTH_DEV_USERS=${APP_AUTH_DEV_USERS:-xiaofuge:demo,admin:admin}
+      - APP_AUTH_SEED_USERS=${APP_AUTH_SEED_USERS:-xiaofuge:demo,admin:admin}
+      - MYSQL_HOST=mysql
+      - MYSQL_PORT=3306
+      - MYSQL_USER=${MYSQL_USER:-root}
+      - MYSQL_PASS=${MYSQL_ROOT_PASSWORD:-123456}
       - API_VERSION=v1
       - CROSS_ORIGIN=*
       - REDIS_HOST=redis

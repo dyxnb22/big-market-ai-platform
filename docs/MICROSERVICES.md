@@ -13,7 +13,7 @@
 | 服务 | 端口 | 部署定位 / 证据 | 职责 |
 | --- | ---: | --- | --- |
 | `big-market-gateway` | 8080 | 默认栈；当前配置验证 | API 网关、路由断言、Trace ID 透传、Resilience4j 降级响应 |
-| `big-market-auth-service` | 8081 | 默认栈；当前配置验证 | 登录、JWT 签发、Token 校验、登出吊销 |
+| `big-market-auth-service` | 8081 | 默认栈；当前配置验证 | Auth-owned `auth_user` 凭证查询、Argon2id 密码验证、JWT 签发、Token 校验、登出吊销 |
 | `big-market-admin-service` | 8082 | 默认栈；当前配置验证 | 管理端配置 API 与 Nacos 配置同步 |
 | `big-market-market-service` | 8083 | 默认栈；当前配置验证 | 核心抽奖 HTTP API、活动操作、ERP 端点、Nacos runtime switches、本地领域编排 |
 | `big-market-chatbot-service` | 8084 | 默认栈；当前配置验证 | 聊天机器人 API、平台配置消费、积分扣费/退款集成 |
@@ -115,6 +115,7 @@ RabbitMQ Topic 承载奖品、返利、积分调整与库存归零等事件。XX
 服务边界矩阵见 `docs/microservices-dao-ownership.md`（**逻辑约定**，非编译器强制；边界靠 ports/adapters + ArchUnit 门禁）。DDL 与 Outbox 学习说明见 `docs/data-and-outbox.md` 与 `docs/sql/`。`docs/sql/` 下的 SQL 是需手动执行的学习参考；`docs/dev-ops/mysql/sql/` 会在 fresh MySQL 卷初始化时由 Docker 自动执行。旧卷不会重跑 init SQL，需执行 `./scripts/apply-stack-migrations.sh`。
 
 - Admin 平台配置：Nacos 是唯一权威来源；保存只有在 Nacos publish 成功后才返回成功，并支持全量 content hash 乐观并发控制。服务以完整 DataId 快照刷新，删除、空值和非法运行时开关都回到安全默认值；Redis 通知失败不会回滚已提交的 Nacos 配置。
+- Auth 用户凭证：`big_market.auth_user` 由 Auth 逻辑拥有；账号种子仅用于本地和验收环境，Auth 启动时将种子密码 Argon2id 哈希后写入，登录始终从数据库读取哈希验证。Account 服务的积分/额度账户与身份凭证分开。
 
 ## 本地完成标准
 

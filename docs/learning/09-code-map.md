@@ -1,16 +1,22 @@
 # 09 代码地图
 
+> **使用方式：** 这是跳转索引，不是顺序阅读清单。先从一个 URL、消息或 Job 入口出发，每深入一层才打开下一文件。
+
 > **运行时归属：** `trigger.http` / `trigger.rpc` / `trigger.application` 由 **market-service** 扫描；`trigger.listener` / `trigger.job` 仅由 **message-job-service** 扫描。源码仍在 `big-market-trigger` JAR 中，勿在 market 日志里找 MQ 消费者。
 
-## Gateway
+## 网关
 
 - `big-market-gateway/src/main/resources/application.yml`
 - `big-market-gateway/src/main/java/com/dyx/market/gateway/filter/TraceIdGlobalFilter.java`
 - `big-market-gateway/src/main/java/com/dyx/market/gateway/fallback/FallbackController.java`
 
-## Authentication
+## 鉴权
 
 - `big-market-auth-service/src/main/java/com/dyx/market/auth/AuthAccessController.java`
+- `big-market-auth-service/src/main/java/com/dyx/market/auth/login/LoginApplicationService.java`
+- `big-market-auth-service/src/main/java/com/dyx/market/auth/login/PasswordEncoderConfiguration.java`
+- `big-market-auth-service/src/main/java/com/dyx/market/auth/user/JdbcAuthUserRepository.java`
+- `big-market-auth-service/src/main/java/com/dyx/market/auth/user/AuthUserSeedRunner.java`
 - `big-market-auth-service/src/main/java/com/dyx/market/auth/config/AuthExceptionHandler.java`
 - `big-market-domain/src/main/java/com/dyx/market/domain/auth/service/AuthService.java`
 - `big-market-domain/src/main/java/com/dyx/market/domain/auth/config/TokenRevocationConfig.java`
@@ -25,7 +31,7 @@
 - `big-market-admin-service/src/main/java/com/dyx/market/admin/service/config/WebMvcConfig.java`（仅拦截器；CORS 由 starter-web 提供）
 - `big-market-admin-service/src/main/java/com/dyx/market/admin/config/AdminExceptionHandler.java`
 
-## Raffle
+## 抽奖
 
 - `big-market-trigger/src/main/java/com/dyx/market/trigger/http/RaffleActivityController.java`
 - `big-market-trigger/src/main/java/com/dyx/market/trigger/application/CreditPayExchangeApplicationService.java`
@@ -62,7 +68,7 @@
 - `big-market-infrastructure/src/main/java/com/dyx/market/infrastructure/config/MysqlMybatisConfiguration.java`
 - `big-market-infrastructure/src/main/java/com/dyx/market/infrastructure/config/ElasticsearchMybatisConfiguration.java`（`spring.elasticsearch.datasource.url` 存在时启用）
 
-## Account And Credit
+## 账户与积分
 
 - `big-market-api/src/main/java/com/dyx/market/trigger/api/IAccountCreditService.java`
 - `big-market-api/src/main/java/com/dyx/market/trigger/api/IAccountQuotaService.java`
@@ -73,14 +79,14 @@
 - `big-market-api/src/main/java/com/dyx/market/trigger/api/support/ApiResponses.java`（account RPC 共用）
 - `big-market-infrastructure/src/main/java/com/dyx/market/infrastructure/adapter/repository/CreditRepository.java`
 
-## Rebate
+## 返利
 
 - `big-market-domain/src/main/java/com/dyx/market/domain/rebate/service/BehaviorRebateService.java`
 - `big-market-trigger/src/main/java/com/dyx/market/trigger/adapter/LocalRebateOrderAdapter.java`
 - `big-market-trigger/src/main/java/com/dyx/market/trigger/adapter/LocalRebateReadAdapter.java`
 - `big-market-trigger/src/main/java/com/dyx/market/trigger/listener/RebateMessageConsumer.java`
 
-## Strategy
+## 策略
 
 - `big-market-trigger/src/main/java/com/dyx/market/trigger/http/RaffleStrategyController.java`
 - `big-market-trigger/src/main/java/com/dyx/market/trigger/rpc/RaffleStrategyServiceRPC.java`
@@ -89,12 +95,12 @@
 - `big-market-domain/src/main/java/com/dyx/market/domain/strategy/service/rule/chain/factory/DefaultChainFactory.java`
 - `big-market-domain/src/main/java/com/dyx/market/domain/strategy/service/rule/tree/factory/DefaultTreeFactory.java`
 
-## Award Fulfillment
+## 奖品履约
 
 - `big-market-domain/src/main/java/com/dyx/market/domain/award/service/AwardService.java`
 - `big-market-message-job-service/src/main/java/com/dyx/market/message/job/config/WriteAdapterLocalConfig.java`
 
-## Tasks, Outbox, And Operations（仅 message-job 运行时）
+## 任务、Outbox 与运维（仅 message-job 运行时）
 
 - `big-market-trigger/src/main/java/com/dyx/market/trigger/listener/SendAwardConsumer.java`
 - `big-market-trigger/src/main/java/com/dyx/market/trigger/listener/RebateMessageConsumer.java`
@@ -110,7 +116,7 @@
 - `docs/operations-checklist.md`
 - `docs/xxl-job-handlers.md`
 
-## Admin And Chatbot
+## 管理端与 Chatbot
 
 - `big-market-trigger/src/main/java/com/dyx/market/trigger/http/ErpOperateController.java`
 - `big-market-trigger/src/main/java/com/dyx/market/trigger/rpc/ErpOperateServiceRPC.java`
@@ -118,18 +124,18 @@
 - `big-market-management/src/main/java/com/dyx/market/management/config/PlatformConfigService.java`
 - `big-market-chatbot-service/src/main/java/com/dyx/market/chatbot/ChatbotController.java`
 
-## Frontend (big-market-web)
+## 前端（big-market-web）
 
 - `big-market-web/index.html` — 用户主应用（抽奖 + Chatbot）
 - `big-market-web/login.html` / `login.js` / `login-common.js` — 登录页
 - `big-market-web/admin-login.html` / `admin-login.js` — 管理登录
 - `big-market-web/admin.html` / `admin.js` — 管理端配置
-- `big-market-web/app.js` — 活动 ID 解析、`loadDisplayConfig`、抽奖、Chatbot 门控、抽屉互斥、本地历史
+- `big-market-web/app.js` — 活动 ID 解析、`loadDisplayConfig`、抽奖、Chatbot 门控、抽屉互斥；聊天历史本地保存，抽奖/积分历史从服务端加载
 - `big-market-web/api-client.js` — 网关 API 封装与 JWT 存储
 - `big-market-web/config.js` — API 基址与渠道参数
 - `big-market-web/styles.css` — 聊天居中、落地页滚动、桌面/Web 布局
 
-## Shared Starters
+## 共享 Starter
 
 - `big-market-starter-web` — `TraceIdFilter`、`CorsAutoConfiguration`、`RedissonSingleServerSupport`、线程池优雅关闭
 - `big-market-starter-data` — `ThreadPoolAutoConfiguration` + `thread.pool.executor.config`（market/account/rebate/message-job 共用）

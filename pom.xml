@@ -38,6 +38,7 @@
         <mybatis-spring-boot.version>3.0.5</mybatis-spring-boot.version>
         <dubbo.version>3.3.6</dubbo.version>
         <redisson.version>3.45.1</redisson.version>
+        <bouncycastle.version>1.84</bouncycastle.version>
     </properties>
 
     <developers>
@@ -146,6 +147,11 @@
                 <groupId>org.apache.dubbo</groupId>
                 <artifactId>dubbo-spring-boot-starter</artifactId>
                 <version>${dubbo.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.bouncycastle</groupId>
+                <artifactId>bcprov-jdk18on</artifactId>
+                <version>${bouncycastle.version}</version>
             </dependency>
             <dependency>
                 <groupId>com.alibaba.nacos</groupId>

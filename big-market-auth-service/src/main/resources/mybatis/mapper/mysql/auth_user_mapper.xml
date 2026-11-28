@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.dyx.market.auth.user.mapper.AuthUserMapper">
+
+    <resultMap id="authUserMap" type="com.dyx.market.auth.user.AuthUser">
+        <constructor>
+            <arg column="user_id" javaType="java.lang.String"/>
+            <arg column="password_hash" javaType="java.lang.String"/>
+            <arg column="status" javaType="java.lang.String"/>
+        </constructor>
+    </resultMap>
+
+    <select id="findByUserId" resultMap="authUserMap">
+        SELECT user_id, password_hash, status
+        FROM auth_user
+        WHERE user_id = #{userId}
+    </select>
+
+    <insert id="upsertSeed">
+        INSERT INTO auth_user (user_id, password_hash, status)
+        VALUES (#{userId}, #{passwordHash}, 'active')
+        ON DUPLICATE KEY UPDATE password_hash = #{passwordHash}, status = 'active'
+    </insert>
+
+</mapper>

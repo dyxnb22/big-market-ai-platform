@@ -29,6 +29,7 @@ proof of strict single-writer isolation:
 
 | Owner | Controlled exceptions |
 |---|---|
+| auth | `auth_user` stores login identifiers, password hashes, and account status. Auth alone reads and writes credentials; local/acceptance seed properties are bootstrap fixtures that are hashed before persistence. |
 | account | `message-job` temporarily claims and transitions `raffle_activity_order` during payment-delivery reconciliation; account remains the Owner of the order and all credit/quota invariants. `user_credit_order` list reads for the user-facing credit ledger go through `IAccountCreditService.queryUserCreditOrders` RPC in Docker; dev/local/test profiles read in-process via `ICreditAdjustService` (documented shared query). |
 | market | `message-job` completes `user_award_record`, advances stock projections/ledgers, and reconciles chat session states; these writes are explicit compensating/projector operations protected by idempotency keys. `account` may read stable SKU/strategy configuration. `user_award_record` list reads for the user-facing draw history are market-local (`IAwardRepository.queryUserAwardRecords`). |
 | message-job | Producers may append to `task`, `pending_remote_write_task`, and stock-confirm tasks through typed Ports. `message-job` alone advances retry/failed/manual/done states and owns DLQ persistence. |
@@ -55,7 +56,7 @@ independent database permission or failure domains.
 
 ## Table Coverage
 
-`raffle_activity`, `raffle_activity_account`, `raffle_activity_account_day`,
+`auth_user`, `raffle_activity`, `raffle_activity_account`, `raffle_activity_account_day`,
 `raffle_activity_account_month`, `raffle_activity_count`,
 `raffle_activity_order`, `raffle_activity_sku`, `raffle_activity_stage`,
 `raffle_quota_decrement_ledger`, `user_raffle_order`,

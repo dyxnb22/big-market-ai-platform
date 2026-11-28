@@ -2,6 +2,9 @@ spring:
   profiles:
     active: dev
 
+mybatis:
+  mapper-locations: classpath:/mybatis/mapper/mysql/*.xml
+
 server:
   port: ${SERVER_PORT:8081}
 
@@ -13,12 +16,6 @@ app:
     # 仅供开发环境使用的默认值；生产环境通过 JWT_SECRET 环境变量覆盖。
     # 如果非开发 Profile 仍使用该默认值，DefaultCredentialGuard 将拒绝启动。
     secret: ${JWT_SECRET:change-me-in-dev-only}
-  auth:
-    # 演示前端专用的开发环境凭据种子。
-    # 实际部署时通过 APP_AUTH_DEV_USERS 覆盖。
-    # 如果非开发 Profile 仍包含 "admin:admin" 或 "xiaofuge:demo"，
-    # DefaultCredentialGuard 将拒绝启动。
-    dev-users: ${APP_AUTH_DEV_USERS:xiaofuge:demo,admin:admin}
 
 # ── 默认凭据防护（DefaultCredentialGuard） ──
 # 仅允许在开发环境将 DEFAULT_CREDENTIAL_GUARD_ENABLED=false。

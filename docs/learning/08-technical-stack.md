@@ -25,7 +25,7 @@
 | Docker Compose | `docker-compose.yml` | 本地运行时 |
 | HTML/CSS/JS | `big-market-web/` | 用户端与管理端前端（原生，非 React） |
 | DOMPurify | `big-market-web/index.html` + `app.js` | Chatbot 消息 HTML 净化（CDN 不可用时回退纯文本） |
-| localStorage | `big-market-web/app.js` | 本地对话、抽奖记录、积分流水 |
+| localStorage | `big-market-web/app.js` | 仅保存本地聊天历史；抽奖记录与积分流水通过服务端接口查询 |
 | Playwright | `tests/e2e` | 前端/API 流程测试 |
 
 ## MQ 与 XXL-Job 重点阅读

@@ -47,7 +47,7 @@ public class DefaultCredentialGuard implements InitializingBean {
 
     private final Environment environment;
     private final String jwtSecret;
-    private final String devUsers;
+    private final String seedUsers;
     private final String adminToken;
     private final String internalRpcToken;
     private final String chatInternalToken;
@@ -56,7 +56,7 @@ public class DefaultCredentialGuard implements InitializingBean {
 
     public DefaultCredentialGuard(Environment environment,
                                    @Value("${app.jwt.secret:}") String jwtSecret,
-                                   @Value("${app.auth.dev-users:}") String devUsers,
+                                   @Value("${app.auth.seed-users:}") String seedUsers,
                                    @Value("${app.admin.token:}") String adminToken,
                                    @Value("${app.internal-rpc.token:}") String internalRpcToken,
                                    @Value("${chat.internal-service-token:}") String chatInternalToken,
@@ -64,7 +64,7 @@ public class DefaultCredentialGuard implements InitializingBean {
                                    @Value("${gateway.config.big-market-appToken:}") String gatewayAppToken) {
         this.environment = environment;
         this.jwtSecret = jwtSecret;
-        this.devUsers = devUsers;
+        this.seedUsers = seedUsers;
         this.adminToken = adminToken;
         this.internalRpcToken = internalRpcToken;
         this.chatInternalToken = chatInternalToken;
@@ -96,7 +96,7 @@ public class DefaultCredentialGuard implements InitializingBean {
         Set<String> violations = new LinkedHashSet<>();
 
         check("app.jwt.secret", jwtSecret, violations);
-        check("app.auth.dev-users", devUsers, violations);
+        check("app.auth.seed-users", seedUsers, violations);
         check("app.admin.token", adminToken, violations);
         check("app.internal-rpc.token", internalRpcToken, violations);
         check("chat.internal-service-token", chatInternalToken, violations);

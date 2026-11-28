@@ -11,6 +11,14 @@ STAMP_FILE="${STACK_MIGRATION_STAMP:-data/stack-migration-stamp}"
 
 echo "=== Stack migrations ==="
 
+AUTH_USER_SQL="$ROOT/docs/dev-ops/mysql/sql/z-auth-user.sql"
+if [ ! -f "$AUTH_USER_SQL" ]; then
+  echo "FAIL: auth-user migration SQL missing: $AUTH_USER_SQL" >&2
+  exit 1
+fi
+docker exec -i "$MYSQL_CONTAINER" mysql -uroot -p"$MYSQL_ROOT_PASSWORD" < "$AUTH_USER_SQL"
+echo "Auth user credential table migration applied."
+
 ./scripts/apply-reconcile-ddl.sh
 ./scripts/apply-xxl-job-seeds.sh
 
@@ -175,6 +183,14 @@ for table in strategy_award_stock_decrement_ledger activity_sku_stock_decrement_
   fi
   echo "  OK  big_market.${table}"
 done
+
+auth_user_count=$(mysql_query "SELECT COUNT(*) FROM information_schema.tables
+  WHERE table_schema='big_market' AND table_name='auth_user';")
+if [ "${auth_user_count:-0}" != "1" ]; then
+  echo "FAIL: big_market.auth_user missing" >&2
+  exit 1
+fi
+echo "  OK  big_market.auth_user"
 
 xxl_cnt=$(mysql_query "SELECT COUNT(*) FROM xxl_job.xxl_job_info
   WHERE executor_handler='ChatRefundReconcileJob';")

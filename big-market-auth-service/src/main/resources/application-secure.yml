@@ -2,7 +2,7 @@ app:
   jwt:
     secret: ${JWT_SECRET}
   auth:
-    # secure Profile 下不得使用公开的演示密码。
-    dev-users: ${APP_AUTH_DEV_USERS}
+    # secure Profile 下必须显式提供验收账号；启动后只以哈希写入 Auth 数据表。
+    seed-users: ${APP_AUTH_SEED_USERS}
   cors:
     allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://127.0.0.1:5173}

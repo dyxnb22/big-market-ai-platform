@@ -99,7 +99,7 @@ Gauges are published by `BusinessMetricsPublisher` on **message-job** (`big_mark
 - Learning/default compose: `SPRING_PROFILES_ACTIVE=docker` (or local equivalents) — permissive RPC/gateway defaults.
 - Production-like demo:
   - `docker compose -f docker-compose.yml -f docker-compose.secure.yml up --build -d`
-  - Requires explicit non-dev `JWT_SECRET`, `APP_INTERNAL_RPC_TOKEN`, `ADMIN_TOKEN`, `CHAT_INTERNAL_SERVICE_TOKEN`, `XXL_JOB_TOKEN`, `MYSQL_USER`, `MYSQL_ROOT_PASSWORD`, `RABBITMQ_USER`, `RABBITMQ_PASS`, `XXL_JOB_ADMIN_USER`, `XXL_JOB_ADMIN_PASSWORD`, and `APP_AUTH_DEV_USERS`; `apply-stack-migrations.sh` rotates the XXL admin row from the supplied values. Secure acceptance also requires `DEMO_USER_ID` / `DEMO_USER_PASSWORD` and `DEMO_ADMIN_USER_ID` / `DEMO_ADMIN_PASSWORD` entries matching `APP_AUTH_DEV_USERS`.
+  - Requires explicit non-dev `JWT_SECRET`, `APP_INTERNAL_RPC_TOKEN`, `ADMIN_TOKEN`, `CHAT_INTERNAL_SERVICE_TOKEN`, `XXL_JOB_TOKEN`, `MYSQL_USER`, `MYSQL_ROOT_PASSWORD`, `RABBITMQ_USER`, `RABBITMQ_PASS`, `XXL_JOB_ADMIN_USER`, `XXL_JOB_ADMIN_PASSWORD`, and `APP_AUTH_SEED_USERS`; Auth hashes these fixture credentials into `big_market.auth_user` at startup. Secure acceptance also requires `DEMO_USER_ID` / `DEMO_USER_PASSWORD` and `DEMO_ADMIN_USER_ID` / `DEMO_ADMIN_PASSWORD` entries matching `APP_AUTH_SEED_USERS`.
   - `secure` overrides `docker` in `DefaultCredentialGuard` (defaults refuse to start).
   - All Dubbo services ship `application-secure.yml` with `app.internal-rpc.enforce=true`.
 - Negative checks: `./scripts/smoke-security.sh`

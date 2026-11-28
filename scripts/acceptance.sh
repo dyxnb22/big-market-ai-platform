@@ -66,7 +66,7 @@ if [ "$RUN_SECURE" = true ]; then
   : "${RABBITMQ_PASS:?RABBITMQ_PASS is required for secure acceptance}"
   : "${XXL_JOB_ADMIN_USER:?XXL_JOB_ADMIN_USER is required for secure acceptance}"
   : "${XXL_JOB_ADMIN_PASSWORD:?XXL_JOB_ADMIN_PASSWORD is required for secure acceptance}"
-  export APP_AUTH_DEV_USERS="${APP_AUTH_DEV_USERS:-${DEMO_USER_ID}:${DEMO_USER_PASSWORD},${DEMO_ADMIN_USER_ID}:${DEMO_ADMIN_PASSWORD}}"
+  export APP_AUTH_SEED_USERS="${APP_AUTH_SEED_USERS:-${DEMO_USER_ID}:${DEMO_USER_PASSWORD},${DEMO_ADMIN_USER_ID}:${DEMO_ADMIN_PASSWORD}}"
   export ADMIN_DEV_TOKEN="${ADMIN_DEV_TOKEN:-$ADMIN_TOKEN}"
 fi
 

@@ -47,7 +47,10 @@ Repository 在业务事务中写入 task/outbox 行。MQ 发送成功则标记�
 
 ## 积分退款
 
-Chatbot 扣费在 AI 调用失败时显式退款。退款请求以 `chat_refund_{requestId}` 为幂等键。
+Chatbot 扣费在 AI 调用失败时显式退款。退款请求以
+`chat_refund_{userId}_{requestId}` 为幂等键；退款接口位于内部路由，并额外校验
+`X-Chat-Internal-Token`。失败会登记 `pending`，message-job 用 CAS 状态机做有界重试，
+超过上限进入 `manual_pending`。
 
 代码路径：
 
@@ -55,7 +58,8 @@ Chatbot 扣费在 AI 调用失败时显式退款。退款请求以 `chat_refund_
 - `big-market-trigger/src/main/java/com/dyx/market/trigger/http/RaffleActivityController.java`
 - `big-market-infrastructure/src/main/java/com/dyx/market/infrastructure/adapter/repository/CreditRepository.java`
 
-前端在 Chatbot 返回扣费信息时更新本地积分流水（`localStorage`），与后端账本互补展示。
+前端的聊天记录保存在 `localStorage`；积分流水由
+`query_user_credit_order_by_token` 从服务端 `user_credit_order` 查询，不能用本地展示代替账本终态。
 
 ## 运营回滚
 
@@ -67,7 +71,7 @@ Chatbot 扣费在 AI 调用失败时显式退款。退款请求以 `chat_refund_
 
 | 区域 | 风险原因 | 学习处理方式 |
 | --- | --- | --- |
-| 远程额度扣减 | 抽奖依赖恰好一次的额度消耗 | 保持账本幂等与回滚路径可文档化、可测试 |
+| 远程额度扣减 | RPC 超时后结果可能未知，不能假定“恰好一次” | 保持账本幂等；区分 SUCCESS / REJECTED / UNKNOWN，UNKNOWN 交给对账 |
 | Award-credit outbox | 奖品完成从直写变为异步派发 | 保持 DDL、dispatcher 与重复键行为有文档 |
 | 各领域 task outbox | 改变任务归属与重试面 | 保持 outbox DDL 引用与共享 task 派发路径有文档 |
 | DLQ 重放 | 自动重放可能重复积分或发奖 | 保持 DLQ 日志；重放前需人工幂等评审 |

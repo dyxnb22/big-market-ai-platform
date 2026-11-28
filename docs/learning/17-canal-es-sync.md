@@ -1,5 +1,7 @@
 # 17 Canal/ES 数据同步
 
+> **课程定位：** 这是可选课。先掌握 MySQL 主写模型与抽奖主链路，再学习 Canal/ES 读模型；ES 延迟或不可用不应改变核心交易事实。
+
 本文说明 Big Market 如何通过 Canal 将 MySQL 数据实时同步到 Elasticsearch，以及 ERP 运营查询的数据来源。
 
 ---
@@ -130,7 +132,7 @@ flowchart TD
 
 | 维度 | 说明 |
 |------|------|
-| 延迟 | 毫秒级（binlog 实时推送），正常 < 1 秒 |
+| 延迟 | 异步、非固定；本地健康环境通常较短，但不能承诺 `< 1 秒`，应以实际 lag/日志为准 |
 | 一致性 | 最终一致，非强一致（MySQL 写入后 ES 数据有短暂延迟） |
 | 幂等 | `_id = order_id`，重复推送覆盖写，不会重复 |
 | 失败处理 | canal-adapter 有重试机制；ES 不可用时 canal-server 会积压 binlog |

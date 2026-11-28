@@ -1,7 +1,7 @@
 # 应用栈的安全配置覆盖层。
 # 用法：
 #   export JWT_SECRET=... APP_INTERNAL_RPC_TOKEN=... ADMIN_TOKEN=... \
-#          CHAT_INTERNAL_SERVICE_TOKEN=... XXL_JOB_TOKEN=... APP_AUTH_DEV_USERS=...
+#          CHAT_INTERNAL_SERVICE_TOKEN=... XXL_JOB_TOKEN=... APP_AUTH_SEED_USERS=...
 #   docker compose -f docker-compose.yml -f docker-compose.secure.yml up --build -d
 #
 # 必须提供非默认密钥；当 SPRING_PROFILES_ACTIVE 包含 "secure" 时，
@@ -22,7 +22,7 @@ x-secure-env: &secure-env
   NACOS_CONFIG_CONFIRM_JDBC_PASSWORD: ${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD is required for secure Nacos confirmation}
   RABBITMQ_USER: ${RABBITMQ_USER:?RABBITMQ_USER is required for secure compose}
   RABBITMQ_PASS: ${RABBITMQ_PASS:?RABBITMQ_PASS is required for secure compose}
-  APP_AUTH_DEV_USERS: ${APP_AUTH_DEV_USERS:?APP_AUTH_DEV_USERS is required for secure compose}
+  APP_AUTH_SEED_USERS: ${APP_AUTH_SEED_USERS:?APP_AUTH_SEED_USERS is required for secure compose}
   APP_CORS_ALLOWED_ORIGINS: ${APP_CORS_ALLOWED_ORIGINS:-http://127.0.0.1:5173}
   CROSS_ORIGIN: ${APP_CORS_ALLOWED_ORIGINS:-http://127.0.0.1:5173}
   GATEWAY_RATE_LIMITER_ENABLED: "true"

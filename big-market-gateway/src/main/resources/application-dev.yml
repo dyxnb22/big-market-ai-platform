@@ -12,7 +12,7 @@ spring:
               filters:
                 - name: CircuitBreaker
                   args:
-                    name: auth-cb
+                    name: auth-cb # 熔断器的实例名 application.yml 里的 auth-cb 配置
                     fallbackUri: forward:/fallback/auth-service
             - id: admin-service
               uri: http://localhost:8082

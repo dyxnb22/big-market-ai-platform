@@ -82,9 +82,12 @@ int tbIdx = (hash / dbCount) % tbCount;               // 表号：0~3
 
 ## 决策 6：为什么幂等键用 `outBusinessNo` 而不是数据库自增 ID？
 
-**选择：** 所有写操作都携带 `outBusinessNo`（如签到：`yyyyMMdd`，Chat 扣费：`chat_{requestId}`），数据库在该字段上建唯一索引。
+**选择：** 钱路径为每类业务选择稳定的业务幂等键；常见载体是
+`outBusinessNo`（如签到 `yyyyMMdd`、Chat 扣费 `chat_{userId}_{requestId}`），
+发奖和消息还分别使用 `award_order_id`、`message_id`。完整目录见
+[`data-and-outbox`](../data-and-outbox.md)。
 
-**理由：** 自增 ID 是数据库生成的，客户端在重试时不知道上次是否已插入成功。`outBusinessNo` 由业务方生成，具有业务含义（天级别、请求级别），重试时可以携带相同的 key，数据库唯一索引保证插入幂等，捕获到 `INDEX_DUP` 异常则说明已处理，直接返回成功。
+**理由：** 自增 ID 是数据库生成的，调用方在重试时不知道上次是否已插入成功。业务键在首次请求前就确定，重试必须复用同一个值；数据库唯一约束和状态机据此把重复调用收敛为同一业务效果。`INDEX_DUP` 只有在语义确认是同一业务时才能视为幂等命中，不能把所有重复键异常一律吞掉。
 
 ---
 
