@@ -63,3 +63,8 @@ __pycache__/
 # 个人产出与运行时临时产物，不入版本库
 /output/
 /tmp/
+data/
+*.log
+.idea/
+.m2-workspace
+.venv/
